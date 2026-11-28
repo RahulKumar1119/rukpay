@@ -165,6 +165,55 @@ export const COPY = {
     custom: "Custom payment",
     saved: "Saved recipients",
   },
+
+  /**
+   * The custom payment screen. No label, hint or placeholder here asks for a
+   * code, a password or a raw bank detail: the person picks a recipient from a
+   * list and never types one (Requirements 5.10 and 6.7). Each story text says
+   * "simulation" and says nothing about a payment being approved, held or
+   * cancelled (Requirement 7.7).
+   */
+  scenario: {
+    intro: "Fill in a payment and see how RukPay would treat it.",
+    amountLabel: "Amount in rupees",
+    hoursLabel: "Hours since the recipient was added",
+    retriesLabel: "Quick retries so far",
+    amountPlaceholder: "For example 18000…",
+    hoursPlaceholder: "Your UPI id…",
+    retriesPlaceholder: "For example 0…",
+    lateNightLabel: "It is late at night",
+    unknownCallLabel: "I am on a call with someone I do not know",
+    recipientLegend: "Who is the payment for?",
+    demoGroup: "Demo contacts",
+    savedGroup: "Saved recipients",
+    loadingSaved: "Loading saved recipients…",
+    savedLoadFailed: "Saved recipients cannot be shown right now. You can still use the demo contacts above.",
+    savedEmpty: "No recipients are saved yet.",
+    savedAge: "This age comes from the saved recipient.",
+    noRecipient: "No recipient chosen",
+    timeNight: "Late at night",
+    timeDay: "During the day",
+    simulate: "Simulate",
+    checking: "Checking this payment…",
+    fraudHeading: "Try a well-known story",
+    amountError: "Please enter a whole number of 1 or more.",
+    hoursError: "Please enter a whole number of 0 or more.",
+    retriesError: "Please enter a whole number of 0 or more.",
+    digitalLabel: "Digital arrest call",
+    courierLabel: "Courier and customs demand",
+    kycLabel: "KYC expiry notice",
+    digitalText:
+      "A caller says they are from the police and wants a payment right now. This simulation shows how RukPay treats it.",
+    courierText:
+      "A message says a parcel is stuck at customs until a fee is paid. This simulation shows how RukPay treats it.",
+    kycText:
+      "A message says your KYC check has expired and asks for a small fee. This simulation shows how RukPay treats it.",
+    // The names of the four demo contacts. Plain names only, with no digits and no "@".
+    contactShop: "Neighbourhood shop",
+    contactFriend: "Family friend",
+    contactNew: "New contact",
+    contactFresh: "Just added contact",
+  },
 } as const;
 
 /**
@@ -173,7 +222,7 @@ export const COPY = {
  * these groups only, because the older strings predate the rules. A later group
  * is added here when it is added to `COPY`.
  */
-export const NEW_COPY_GROUPS: readonly (keyof typeof COPY)[] = ["explanation", "simulationNotice", "phoneNav"];
+export const NEW_COPY_GROUPS: readonly (keyof typeof COPY)[] = ["explanation", "simulationNotice", "phoneNav", "scenario"];
 
 /** How many questions the reality check asks. */
 export const QUESTION_COUNT = COPY.realityCheck.questions.length;

@@ -11,7 +11,8 @@
  * - 409: the View in the answer is applied, and a notice says someone already acted;
  * - 403 on a guardian action: the approval link is no longer valid;
  * - 404 on fast-forward: the demo button is hidden for the session;
- * - 400: the server's own calm message.
+ * - 400: the server's own calm message, as a notice. For a custom payment the
+ *   message goes back to the form instead, so it can sit beside its field.
  *
  * Nothing here writes to the console, storage, cookies or the URL.
  */
@@ -30,15 +31,33 @@ import {
   type VaultView,
 } from "./api";
 import { COPY } from "./copy";
-import type { Preset } from "./presets";
+import type { PaymentScenario, Preset } from "./presets";
 import { isTerminal } from "./screens";
 import { initialState, reduce, type Notice, type PhoneScreen, type SimAction, type SimState } from "./simulatorReducer";
 import { VaultSync } from "./vaultSync";
+
+/**
+ * How `startScenario` ended, for the screen that asked.
+ * - `started`: the request was sent and the screen has nothing to place. The answer
+ *   is in the state, and so is any notice the simulator shows by itself. A call that
+ *   a later start overtook also ends this way.
+ * - `rejected`: the server answered HTTP 400 with an error body. No notice is set,
+ *   so the form can put `message` beside the field `field` names, or above the
+ *   button when there is none.
+ * - `unreachable`: the server could not be reached. The notice is already set, with
+ *   a retry that repeats the same scenario.
+ */
+export type ScenarioOutcome =
+  | { kind: "started" }
+  | { kind: "rejected"; field?: string; message: string }
+  | { kind: "unreachable" };
 
 export interface Simulator {
   state: SimState;
   /** Discards the current vault, then scores the preset's payment. */
   startPreset(preset: Preset): Promise<void>;
+  /** The same for a payment built on the custom payment screen. It resolves when the answer is in. */
+  startScenario(scenario: PaymentScenario): Promise<ScenarioOutcome>;
   /** Sends the three reality-check answers. */
   submitAnswers(answers: Answers): Promise<void>;
   /** The payer's final confirmation after the pause. */
@@ -174,32 +193,51 @@ export function createSimulator(io: {
 
   const vaultId = (): string | null => getState().vault?.vault_id ?? null;
 
-  async function startPreset(preset: Preset): Promise<void> {
+  /**
+   * Starts one scenario, for a Preset or for a custom payment. The old vault is
+   * discarded from both phones, the stream is closed and the poll is stopped
+   * before the request goes out. Only the way a 400 answer is shown differs: a
+   * Preset shows the calm notice, and a custom payment hands the server's message
+   * back to its form.
+   */
+  async function runScenario(scenario: PaymentScenario, mode: "preset" | "custom"): Promise<ScenarioOutcome> {
     stopSync();
     abortAll();
     generation += 1;
     const gen = generation;
-    dispatch({ type: "START", preset });
+    dispatch({ type: "START", preset: scenario });
 
     const controller = new AbortController();
     inflight.add(controller);
     try {
-      const view = await evaluate(preset.request, controller.signal);
-      if (gen !== generation) return;
+      const view = await evaluate(scenario.request, controller.signal);
+      if (gen !== generation) return { kind: "started" };
       dispatch({ type: "EVALUATED", view });
       if (!isTerminal(view)) startSync(view.vault_id);
+      return { kind: "started" };
     } catch (err) {
-      if (gen !== generation || isAbortError(err)) return;
+      if (gen !== generation || isAbortError(err)) return { kind: "started" };
       dispatch({ type: "BUSY", busy: false });
       if (err instanceof ApiError) {
+        if (mode === "custom" && err.status === 400) {
+          const message = err.message || COPY.notices.BAD_REQUEST;
+          return err.field === undefined ? { kind: "rejected", message } : { kind: "rejected", field: err.field, message };
+        }
         dispatch(notice("BAD_REQUEST", err.message || COPY.notices.BAD_REQUEST));
-      } else {
-        dispatch({ type: "UNREACHABLE", retry: () => void startPreset(preset), source: "action" });
+        return { kind: "started" };
       }
+      dispatch({ type: "UNREACHABLE", retry: () => void runScenario(scenario, mode), source: "action" });
+      return { kind: "unreachable" };
     } finally {
       inflight.delete(controller);
     }
   }
+
+  async function startPreset(preset: Preset): Promise<void> {
+    await runScenario(preset, "preset");
+  }
+
+  const startScenario = (scenario: PaymentScenario): Promise<ScenarioOutcome> => runScenario(scenario, "custom");
 
   async function submitAnswers(answers: Answers): Promise<void> {
     const id = vaultId();
@@ -252,6 +290,7 @@ export function createSimulator(io: {
 
   const commands: SimulatorCommands = {
     startPreset,
+    startScenario,
     submitAnswers,
     reconfirm,
     cancelReconfirm: () => {

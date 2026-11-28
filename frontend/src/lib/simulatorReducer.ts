@@ -7,7 +7,7 @@
  * storage, a cookie or the URL (Requirement 6.14).
  */
 import type { VaultView } from "./api";
-import type { Preset } from "./presets";
+import type { PaymentScenario } from "./presets";
 
 export type NoticeKind = "BAD_REQUEST" | "LINK_INVALID" | "ALREADY_ACTED" | "COPY_FAILED";
 
@@ -24,7 +24,8 @@ export type UnreachableSource = "action" | "poll";
 export type PhoneScreen = "pay" | "custom" | "saved";
 
 export interface SimState {
-  preset: Preset | null;
+  /** The payment of the last start: a Preset or a custom payment. */
+  preset: PaymentScenario | null;
   vault: VaultView | null;
   /** The guardian token of the vault while it is LOCKED_15M. Memory only. */
   guardianToken: string | null;
@@ -52,8 +53,8 @@ export interface SimState {
 export type ViewSource = "stream" | "poll" | "action";
 
 export type SimAction =
-  /** A new scenario starts. Everything from the old one is discarded. */
-  | { type: "START"; preset: Preset }
+  /** A new scenario starts, a Preset or a custom payment. Everything from the old one is discarded. */
+  | { type: "START"; preset: PaymentScenario }
   /** The first View of a new vault, from the evaluate response. */
   | { type: "EVALUATED"; view: VaultView }
   /** A View from the event stream, from a poll or from an action response. */

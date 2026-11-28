@@ -8,17 +8,25 @@
 import { COPY } from "./copy";
 import type { EvaluateRequest } from "./api";
 
-export interface Preset {
-  id: "safe" | "medium" | "high";
-  /** The label on the preset button. */
-  buttonLabel: string;
+/**
+ * One payment to score: what the payer's phone shows about it and the request
+ * that goes to the backend. A Preset is one, and so is a payment built on the
+ * custom payment screen. The simulator starts any of them the same way.
+ */
+export interface PaymentScenario {
   /** A name only: "Local store", "New contact" or "New account". */
   payeeLabel: string;
-  /** The identifier shown on the phone and sent to the backend, already masked. */
+  /** The identifier shown on the phone and sent to the backend, already masked. Empty when no recipient is chosen. */
   payeeMasked: string;
   /** The time of day shown on the payer's phone. */
   timeLabel: string;
   request: EvaluateRequest;
+}
+
+export interface Preset extends PaymentScenario {
+  id: "safe" | "medium" | "high";
+  /** The label on the preset button. */
+  buttonLabel: string;
 }
 
 const { presetBar } = COPY;
