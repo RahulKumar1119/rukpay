@@ -407,71 +407,72 @@ Tests sit next to the code they test. Backend property tests use `pgregory.net/r
     - **Done, with one difference that needs the user's decision (conflict C-11):** `genInput` draws only recipients that earn no care points (nil or `STANDARD`, `genRecipientWithoutCare`). Drawing an `EXTRA_CARE` recipient from `genInput` breaks two existing tests, which this task may not edit. `TestLowBaselineWithNoExtraPointsStaysInstantPass` (Property 5) tests for "no extra points" through `Behaviour` alone, so a baseline of 35 with 10 care points gives 45 and fails it. `TestAssessMatchesTheBehaviourReferenceModel` (Property 1) compares the whole Explanation with `refAssess`, which has no care line. The care-bearing inputs come from `genCareInput` in `pbt_care_test.go` (no recipient, `STANDARD`, and each `EXTRA_CARE` case, with Signals steered to the lock, pass, cap and threshold edges), and that file re-runs the checks of Properties 1, 3, 4 and 5 against them. To finish the widening later: add `|| a.Care != 0` to the first test, make `refAssess` call the care model of `reference_care_test.go`, then change the recipient draw in `genInput` to `genRecipient()`. `genInvalidInput` draws every kind. `genInputFor` is not widened, because the preset and story tests assume no recipient. `cloneInput` copies the recipient and `baselineOnly` is true only for no events and no recipient
     - The independent care model is `risk/reference_care_test.go` (`refCareRows`, `refAssessFull`). The care sentence texts are pinned in `risk/care_test.go`, which also holds the example tests. A nil recipient gives the same result as the commit before this task (checked once with a fixed-seed stream of 300,000 inputs, with equal hashes), and `Assess` leaves the `Recipient` unchanged
 
-- [ ] 13. Build the beneficiary rules and service
+- [x] 13. Build the beneficiary rules and service
   - GitHub issue: #5 (https://github.com/RahulKumar1119/rukpay/issues/5)
-  - [ ] 13.1 Create the `beneficiary` package skeleton in `backend/internal/beneficiary`
+  - [x] 13.1 Create the `beneficiary` package skeleton in `backend/internal/beneficiary`
     - Files: `rules.go` (constants `WaitNormal = 72*3600`, `WaitPressure = 168*3600`, `MaxBeneficiaries = 50`, `MaxHistory = 50`, `MaxLabelRunes = 40`), `errors.go` (`Refusal{Cause, Field}` with the four causes, `ConflictError{Current View}`), `messages.go` (`msgNotPassed`, `msgNotReadyNotVerified`, `msgNotReadyWaiting`, `msgNotReadyPressure`, `msgNotReadyStandard` with the design's texts), `harness_test.go` (copy of the `init()` that raises `-rapid.checks` to 1000)
     - **Design conflict C-3:** four fixed `not_ready` texts, all different from each other
     - _Requirements: 15.11, 16.5, 16.9, 17.3_
 
-  - [ ] 13.2 Write the message tests
+  - [x] 13.2 Write the message tests
     - File: `beneficiary/messages_test.go`
     - Scan every `msg` constant: one sentence of 1 to 160 characters, no Avoid_Word, no submitted value; the four `not_ready` texts differ pairwise; the `NOT_PASSED` message is 1 to 200 characters
     - _Requirements: 15.11, 16.5, 17.3_
 
-  - [ ] 13.3 Implement the pure rules in `beneficiary/rules.go`
+  - [x] 13.3 Implement the pure rules in `beneficiary/rules.go`
     - `ApplyPatch(rec, PatchRequest, now)` applies `label`, `trust_level`, `protection_level` in that order, each judged against the record the earlier changes left, and returns the next record or the first `*Refusal`. Implement the transition table exactly: grant needs a verified time, `now >= EligibleAt` and no pressure (checked in that order); `NEW` always works and resets protection; `EXTRA_CARE` always works; `STANDARD` needs no pressure and `TRUSTED`; a grant from `NEW` sets `STANDARD` unless `EXTRA_CARE` is asked in the same request
     - `Classify(Answers)`, `ApplyVerification(rec, outcome, now)`, `WithPayment(rec, now, amount)`, `AgeHours`, `EligibleAt`, `Check` (`STANDARD` implies `TRUSTED`; `TRUSTED` implies a verified time)
     - History entries from one request are emitted in the fixed order `ADDED, VERIFIED, VERIFICATION_NOT_PASSED, TRUSTED, TRUST_REMOVED, PROTECTION_RAISED, PROTECTION_LOWERED, RENAMED, PAYMENT`, only for values that changed, and the list keeps the last 50. **Design conflict C-7:** a `NOT_PASSED` verification appends one `VERIFICATION_NOT_PASSED` and also `TRUST_REMOVED` or `PROTECTION_RAISED` when those values change
     - _Requirements: 15.5, 15.6, 16.1, 16.2, 16.3, 16.4, 16.6, 16.7, 16.8, 16.9, 16.10, 16.11, 16.12, 16.16, 17.1, 17.2, 17.3, 17.5, 17.6, 18.11, 18.13, 19.1, 19.2, 19.7_
 
-  - [ ] 13.4 Implement the view in `beneficiary/view.go`
+  - [x] 13.4 Implement the view in `beneficiary/view.go`
     - `View` with the JSON keys of the design (`beneficiary_id`, `label`, `identifier_masked`, `added_at`, `age_hours`, `trust_level`, `protection_level`, `pressure_flag`, `trust_eligible_at`, `indicators` never null, `verified_at` only when set, `history` omitted unless asked for). `NewView(rec, now, withHistory)` computes `age_hours`, `trust_eligible_at` and the six indicators in the fixed order from the record and `now` only. The view never carries the payment count or the first payment amount
     - _Requirements: 19.3, 19.4, 19.5, 19.6, 19.2_
 
-  - [ ] 13.5 Implement the service in `beneficiary/service.go`
+  - [x] 13.5 Implement the service in `beneficiary/service.go`
     - `New(store.BeneficiaryStore, payer, Clock)`, `Add`, `List` (added time, then id), `Get` (history newest first), `Patch`, `Remove`, `Verify`, `ValidID` (32 lowercase hex). `Add` trims the label and checks it (1 to 40 runes, no digit run of 5 or more, no `@`, `redact.Text` unchanged), checks the identifier with `store.ValidateMaskedIdentifier`, refuses a duplicate masked identifier (case-sensitive) and a 51st record, sets the Pressure_Flag from the add context, and draws a new `crypto/rand` id up to three times on an id collision
     - `Patch`, `Verify` and `Remove` read once, call a pure rule, then write with the version read. On `ErrConditionFailed` they re-read once and return `*ConflictError` or `ErrNotFound`, with no retry. Each method reads `now` once from the injected clock
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.8, 14.9, 15.8, 15.10, 16.12, 16.13, 17.10, 17.11_
 
-  - [ ]* 13.6 Write property test for the transition table
+  - [x]* 13.6 Write property test for the transition table
     - File: `beneficiary/pbt_rules_test.go`
     - **Property 21: Trust changes follow the transition table** (compare `ApplyPatch` with an independent reference model; one second before the waiting period is refused, at it is granted)
     - **Validates: Requirements 15.5, 15.6, 16.1, 16.2, 16.3, 16.4, 16.6, 16.7, 16.8, 16.9, 16.11, 16.12, 16.16**
 
-  - [ ]* 13.7 Write property test for the trust invariants
+  - [x]* 13.7 Write property test for the trust invariants
     - File: `beneficiary/pbt_invariants_test.go`
     - **Property 22: The trust invariants hold after every operation** (sequences of 1 to 40 operations, clock steps that land on and one second before each waiting period)
     - **Validates: Requirements 16.10, 19.9, 27.8**
 
-  - [ ]* 13.8 Write property test for history entries
+  - [x]* 13.8 Write property test for history entries
     - File: `beneficiary/pbt_history_entries_test.go`
     - **Property 23: History entries are complete, ordered and bounded**
     - **Validates: Requirements 19.1, 19.2, 19.7**
 
-  - [ ]* 13.9 Write property test for derived view fields
+  - [x]* 13.9 Write property test for derived view fields
     - File: `beneficiary/pbt_view_test.go`
     - **Property 24: Derived view fields depend only on the record and the time**
     - **Validates: Requirements 19.3, 19.4, 19.5, 19.6**
 
-  - [ ]* 13.10 Write property test for verification
+  - [x]* 13.10 Write property test for verification
     - File: `beneficiary/pbt_verify_test.go`
     - **Property 25: Verification depends only on the outcome** (all eight answer combinations)
     - **Validates: Requirements 17.1, 17.2, 17.3, 17.5, 17.6, 17.10**
 
-  - [ ]* 13.11 Write property test for labels and identifiers
+  - [x]* 13.11 Write property test for labels and identifiers
     - File: `beneficiary/pbt_validation_test.go`
     - **Property 26: Labels and identifiers are checked and never kept raw**
     - **Validates: Requirements 14.3, 14.4, 14.9**
 
-  - [ ]* 13.12 Write property test for racing writers at the service
+  - [x]* 13.12 Write property test for racing writers at the service
     - File: `beneficiary/pbt_race_test.go`
     - **Property 27: Racing writers produce one winner** (service half: 20 or more goroutines each apply a different PATCH, verification or DELETE to one record that all read at one version, using a store wrapper that gates the reads)
     - **Validates: Requirements 15.10, 20.9, 27.10**
 
-  - [ ] 13.13 Write service example tests
+  - [x] 13.13 Write service example tests
     - File: `beneficiary/service_test.go`
     - Duplicate identifier, the 50 limit, id collision retry, conflict with the current View, not found for expired or wrongly shaped ids, store read and write failures, and the pressure flag set from the add context
+    - **Done, with these choices:** `errors.go` also holds `ValidationError{Field}` (for `label` or `identifier_masked`, `label` when both are at fault) and the sentinels `ErrDuplicate` and `ErrLimit`, so the router can map each to its code. `Refusal.Message()` returns the fixed text of its cause. `AddInput` is `{Label, IdentifierMasked, Pressure}`, and `PatchRequest.Pressure` is the already combined context flag. `Add` draws an id at most three times in all, and it appends one `ADDED` entry. The duplicate check comes before the limit check, so a duplicate on a full list is a duplicate. A PATCH that changes nothing still writes and raises the version. A not-found answer wraps `store.ErrNotFound`, and an id of the wrong shape never reaches the store. `Service.newID` can be replaced in a test to force a collision. The hex id check is `ValidID`, and `ValidLabel` is exported for the router tests
     - _Requirements: 14.5, 14.6, 14.7, 14.8, 14.10, 15.9, 15.10, 17.11_
 
 - [ ] 14. Let a payment name a saved recipient
