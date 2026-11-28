@@ -57,6 +57,10 @@ type route struct {
 	pattern  string
 	segments []string
 	handler  http.HandlerFunc
+	// quiet keeps the {id} segment out of the log line. A saved recipient id is
+	// the id of a person's record, and the log shows only the method, the pattern
+	// and the status for it (Requirement 15.13).
+	quiet bool
 }
 
 // dispatcher matches a request to a route.
@@ -72,6 +76,13 @@ func (d *dispatcher) handle(method, pattern string, handler http.HandlerFunc) {
 		segments: splitPath(pattern),
 		handler:  handler,
 	})
+}
+
+// handleQuiet registers handler like handle, but the {id} of a request is never
+// passed to the log line, whatever shape it has.
+func (d *dispatcher) handleQuiet(method, pattern string, handler http.HandlerFunc) {
+	d.handle(method, pattern, handler)
+	d.routes[len(d.routes)-1].quiet = true
 }
 
 // splitPath splits a path into segments. A trailing slash leaves an empty last
@@ -121,7 +132,9 @@ func (d *dispatcher) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 		if info := infoFrom(r); info != nil {
 			info.route = rt.method + " " + rt.pattern
-			info.setVaultID(id)
+			if !rt.quiet {
+				info.setVaultID(id)
+			}
 		}
 		ctx := context.WithValue(r.Context(), idKey, id)
 		rt.handler(w, r.WithContext(ctx))

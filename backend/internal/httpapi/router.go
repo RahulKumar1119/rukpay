@@ -12,6 +12,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/RahulKumar1119/rukpay/backend/internal/beneficiary"
 	"github.com/RahulKumar1119/rukpay/backend/internal/guardian"
 	"github.com/RahulKumar1119/rukpay/backend/internal/store"
 	"github.com/RahulKumar1119/rukpay/backend/internal/vault"
@@ -40,6 +41,11 @@ type Deps struct {
 	// Store: the default MemoryStore then serves as the History too, unless
 	// History is set.
 	History store.HistoryStore
+	// Beneficiaries holds the payer's saved recipients. A nil Beneficiaries turns
+	// the feature off: the recipient routes answer 500 and a payment that names a
+	// beneficiary_id is refused. Like History it is never guessed from Store,
+	// except that a nil Store gets one MemoryStore for all three.
+	Beneficiaries store.BeneficiaryStore
 	// Clock tells the time to the vault service and the guardian service. The
 	// default is time.Now. A fake clock must be the one the Store reads too.
 	Clock vault.Clock
@@ -53,12 +59,14 @@ type Deps struct {
 
 // server holds what the handlers share.
 type server struct {
-	cfg       Config
-	vault     *vault.Service
-	guardian  *guardian.Service
-	hub       *guardian.Hub
-	keepAlive time.Duration
-	lambdaMax time.Duration
+	cfg      Config
+	vault    *vault.Service
+	guardian *guardian.Service
+	// beneficiaries is nil when no BeneficiaryStore was given.
+	beneficiaries *beneficiary.Service
+	hub           *guardian.Hub
+	keepAlive     time.Duration
+	lambdaMax     time.Duration
 }
 
 // Build creates the store the configuration names, wires the services and
@@ -67,10 +75,10 @@ type server struct {
 // store.NewFromEnv, which reads STORAGE_DRIVER, DYNAMODB_TABLE_NAME and
 // DYNAMODB_ENDPOINT, and rejects a driver it does not know.
 //
-// The one store serves as the vault store and as the history store, so both
-// entrypoints score every payment against the payer's recent payments
-// (Requirement 12). MemoryStore and DynamoDBStore both implement the two
-// interfaces.
+// The one store serves as the vault store, the history store and the saved
+// recipient store, so both entrypoints score every payment against the payer's
+// recent payments (Requirement 12) and serve the recipient routes. MemoryStore
+// and DynamoDBStore implement all three interfaces.
 func Build(ctx context.Context, cfg Config) (http.Handler, error) {
 	var vs store.VaultStore
 	if cfg.StorageDriver == "memory" {
@@ -81,10 +89,10 @@ func Build(ctx context.Context, cfg Config) (http.Handler, error) {
 			return nil, err
 		}
 	}
-	// A store that is no HistoryStore leaves History nil, which turns history off.
-	// The beneficiary result is not used yet: the Beneficiary API wires it later.
-	history, _ := store.Extensions(vs)
-	return New(cfg, Deps{Store: vs, History: history}), nil
+	// A store that implements neither extra interface leaves the field nil, which
+	// turns that feature off.
+	history, beneficiaries := store.Extensions(vs)
+	return New(cfg, Deps{Store: vs, History: history, Beneficiaries: beneficiaries}), nil
 }
 
 // New wires the services over deps and returns the handler: the router wrapped in
@@ -105,6 +113,9 @@ func assemble(cfg Config, deps Deps) (http.Handler, *server) {
 		if deps.History == nil {
 			deps.History = mem
 		}
+		if deps.Beneficiaries == nil {
+			deps.Beneficiaries = mem
+		}
 	}
 	if deps.Clock == nil {
 		deps.Clock = time.Now
@@ -123,6 +134,7 @@ func assemble(cfg Config, deps Deps) (http.Handler, *server) {
 	hub := guardian.NewHub()
 	vs := vault.New(deps.Store, deps.Clock, cfg.DemoMode, signer, hub)
 	vs.SetHistory(deps.History)
+	vs.SetBeneficiaries(deps.Beneficiaries)
 	s := &server{
 		cfg:       cfg,
 		vault:     vs,
@@ -130,6 +142,9 @@ func assemble(cfg Config, deps Deps) (http.Handler, *server) {
 		hub:       hub,
 		keepAlive: deps.KeepAlive,
 		lambdaMax: deps.LambdaStreamLimit,
+	}
+	if deps.Beneficiaries != nil {
+		s.beneficiaries = beneficiary.New(deps.Beneficiaries, store.PayerKey, beneficiary.Clock(deps.Clock))
 	}
 
 	var d dispatcher
@@ -139,6 +154,13 @@ func assemble(cfg Config, deps Deps) (http.Handler, *server) {
 	d.handle(http.MethodPost, "/api/v1/vault/{id}/demo-fast-forward", s.fastForward)
 	d.handle(http.MethodGet, "/api/v1/vault/{id}", s.getVault)
 	d.handle(http.MethodGet, "/api/v1/events/stream", s.stream)
+	// The recipient routes are quiet: a recipient id never reaches the log.
+	d.handleQuiet(http.MethodGet, "/api/v1/beneficiaries", s.listBeneficiaries)
+	d.handleQuiet(http.MethodPost, "/api/v1/beneficiaries", s.addBeneficiary)
+	d.handleQuiet(http.MethodGet, "/api/v1/beneficiaries/{id}", s.getBeneficiary)
+	d.handleQuiet(http.MethodPatch, "/api/v1/beneficiaries/{id}", s.patchBeneficiary)
+	d.handleQuiet(http.MethodDelete, "/api/v1/beneficiaries/{id}", s.deleteBeneficiary)
+	d.handleQuiet(http.MethodPost, "/api/v1/beneficiaries/{id}/verification", s.verifyBeneficiary)
 
 	var h http.Handler = &d
 	h = bodyLimit(h)
@@ -146,21 +168,25 @@ func assemble(cfg Config, deps Deps) (http.Handler, *server) {
 	return logging(h, deps.Logger), s
 }
 
-// decodeJSON reads the whole request body and decodes one JSON value from it into
-// dst. Fields that dst does not declare are dropped, so a request cannot carry an
-// OTP, PIN or password field into the service (Requirement 11.3). It returns an
-// *http.MaxBytesError for a body over the limit, and errBadJSON for an empty
-// body, a syntax error, a wrong type or anything after the value.
-func decodeJSON(r *http.Request, dst any) error {
+// readBody reads the whole request body. It returns an *http.MaxBytesError for a
+// body over the limit and errBadJSON for any other read failure.
+func readBody(r *http.Request) ([]byte, error) {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
-			return err
+			return nil, err
 		}
-		return errBadJSON
+		return nil, errBadJSON
 	}
+	return body, nil
+}
 
+// decodeBytes decodes one JSON value from body into dst. Fields that dst does not
+// declare are dropped, so a request cannot carry an OTP, PIN or password field
+// into the service (Requirement 11.3). It returns errBadJSON for an empty body, a
+// syntax error, a wrong type or anything after the value.
+func decodeBytes(body []byte, dst any) error {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	if err := dec.Decode(dst); err != nil {
 		return errBadJSON
@@ -171,10 +197,44 @@ func decodeJSON(r *http.Request, dst any) error {
 	return nil
 }
 
+// decodeJSON reads the whole request body and decodes one JSON value from it into
+// dst. It is readBody and decodeBytes together.
+func decodeJSON(r *http.Request, dst any) error {
+	body, err := readBody(r)
+	if err != nil {
+		return err
+	}
+	return decodeBytes(body, dst)
+}
+
+// decodeEvaluate decodes the body of an evaluate request. It reads the body once
+// and looks at the same bytes a second time to tell an omitted
+// beneficiary_age_hours (the key is absent or null) from one that is 0, which the
+// embedded Signals cannot tell apart (Requirement 18.3). beneficiary_id decodes
+// into a pointer, so absent and null are nil and "" stays a distinct value.
+func decodeEvaluate(r *http.Request) (vault.EvaluateRequest, error) {
+	var req vault.EvaluateRequest
+	body, err := readBody(r)
+	if err != nil {
+		return req, err
+	}
+	if err := decodeBytes(body, &req); err != nil {
+		return req, err
+	}
+	var probe struct {
+		Age json.RawMessage `json:"beneficiary_age_hours"`
+	}
+	if err := json.Unmarshal(body, &probe); err == nil {
+		raw := bytes.TrimSpace(probe.Age)
+		req.BeneficiaryAgeOmitted = len(raw) == 0 || string(raw) == "null"
+	}
+	return req, nil
+}
+
 // evaluate scores a payment and creates its vault (Requirement 1).
 func (s *server) evaluate(w http.ResponseWriter, r *http.Request) {
-	var req vault.EvaluateRequest
-	if err := decodeJSON(r, &req); err != nil {
+	req, err := decodeEvaluate(r)
+	if err != nil {
 		writeError(w, err)
 		return
 	}
