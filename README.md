@@ -6,7 +6,7 @@
 
 Anti-panic behavioral payment firewall combining scam-stress detection, 15-minute cooling-off locks, and family co-approval. Built for Kiroween 2026.
 
-> **Project status:** the app works end to end on your machine. The backend has the behavioral risk engine, the vault store (in-memory and DynamoDB), the cooling-off vault rules, the guardian flow and the HTTP API, with a local server and a Lambda entry point. The React front end shows the payer's phone and the family guardian's phone side by side, with three one-click presets. Roadmap phase 1 is partly built: every simulated score now comes with an explanation (issue #2), the engine adds capped points from the payer's recent payments (issue #4), and the stores can keep saved recipient records (the start of issue #5). Nothing is deployed yet, and the one-command deploy (`infra/deploy.sh` and a SAM template) is not written. See [Status](#status) and [Explanations and behaviour](#explanations-and-behaviour-roadmap-phase-1).
+> **Project status:** the app works end to end on your machine. The backend has the behavioral risk engine, the vault store (in-memory and DynamoDB), the cooling-off vault rules, the guardian flow and the HTTP API, with a local server and a Lambda entry point. The React front end shows the payer's phone and the family guardian's phone side by side, with three one-click presets. Roadmap phase 1 is built: every simulated score comes with an explanation (issue #2), the engine adds capped points from the payer's recent payments (issue #4), saved recipients have trust rules, an API and a screen (issue #5), and a custom payment screen with three named fraud stories lets a visitor try their own payment (issue #3). Nothing is deployed yet, and the one-command deploy (`infra/deploy.sh` and a SAM template) is not written. See [Status](#status) and [Risk intelligence](#risk-intelligence-roadmap-phase-1).
 
 ## The problem
 
@@ -89,11 +89,11 @@ The front end puts the payer's phone on the left and the guardian's phone on the
 - **Nothing is kept.** The front end writes nothing to storage, cookies, the address bar or the console. It holds only masked identifiers, and it holds the guardian token in memory only.
 - **Readable and easy to tap.** Every control is at least 48 by 48 pixels with 12 pixels between neighbours, and text is at least 16 pixels. Text reaches a 7:1 contrast ratio, with one exception: white on the red Block & Report buttons is 4.8:1, so those labels are large and bold. The steering colors `#92400E` on amber and white on teal `#0F766E` fall short of 7:1, so the text uses `#78350F` and a darker teal panel instead. The ratios are written beside the colors in `frontend/tailwind.config.ts`.
 
-## Explanations and behaviour (roadmap phase 1)
+## Risk intelligence (roadmap phase 1)
 
 RukPay simulates payment decisions and makes, holds or cancels no real payment. Every score, approval, hold and cancellation in this section is simulated, and none of them is a bank outcome. The work is tracked in [issue #1](https://github.com/RahulKumar1119/rukpay/issues/1) and its sub-issues [#2](https://github.com/RahulKumar1119/rukpay/issues/2), [#3](https://github.com/RahulKumar1119/rukpay/issues/3), [#4](https://github.com/RahulKumar1119/rukpay/issues/4) and [#5](https://github.com/RahulKumar1119/rukpay/issues/5). The plan is in [`risk-intelligence`](.kiro/specs/risk-intelligence).
 
-### Explained scores (issue #2, built)
+### Explained simulated scores (issue #2, built)
 
 Each simulated score comes with a list of the signals that added points. Each line holds a signal, its points and one calm sentence. The points add up to the simulated score, and a cap that trims the total shows as its own negative line. The simulated evaluation stores the list on the vault and never recomputes it, so every later simulated state change keeps the same explanation.
 
@@ -112,7 +112,7 @@ For the High-Risk preset on an empty history, the simulated score is 90 and the 
 ]
 ```
 
-### Behaviour from recent payments (issue #4, backend built)
+### Behaviour from recent payments (issue #4, built)
 
 Each simulated evaluation also reads the payer's recent payments and adds extra points. These points only add, so the simulated baseline score from [step 1](#1-score-the-payment) never drops.
 
@@ -137,14 +137,28 @@ The server records one history event for each simulated evaluation, after the va
 
 The demo has one shared payer, so every visitor of one server shares one history. Pressing the presets many times adds behavioural lines to later simulated scores. A restart clears the in-memory history.
 
-### Saved recipients (issue #5, storage only)
-
-Both stores can keep saved recipient records: a label, a masked identifier, a trust level, a protection level, a verification time and a short history. A record expires 30 days after its latest write, and replacing or deleting it needs the version the caller read, so two racing writers cannot both win. The trust rules, the API routes and the screen are not built yet, so a simulated payment cannot name a saved recipient yet.
-
-### Still to come
-
-The custom payment form with three named fraud stories (issue #3) is planned. The rest of the plan is the [roadmap](#roadmap).
-
+### Saved recipients (issue #5, built)
+A saved recipient is a nickname and a masked identifier that the payer keeps on a list, so that a simulated payment can name it instead of typing details. The list is shared demo data, and it holds no raw account number, UPI id or phone number.
+- **Adding.** A nickname has 1 to 40 characters, no run of five or more digits and no `@`. The identifier must already be masked, and the browser masks it before it sends anything. The list holds at most 50 recipients, and an identifier that is already on it is refused. A new recipient starts as `NEW` with `EXTRA_CARE`. If the person said it was late at night or that they were on a call with a stranger, the recipient gets a pressure flag.
+- **The check.** Three calm questions: did someone on a call ask you to add this person, do you know this person on a number you already had, and did anyone ask you to keep this person secret. Only no, yes, no passes. A pass records a verified time. Any other answers set the pressure flag, take trust away and keep extra care on. The server keeps the outcome and never the answers.
+- **Trust is earned slowly.** `TRUSTED` needs a passed check, 72 hours since the recipient was added (168 hours when it was added under pressure), and a request that is not made under pressure. A grant moves care to `STANDARD`, unless the same request asks to keep extra care. Removing trust and turning extra care on always work. Standard care needs trust and a calm request. A refusal applies none of the changes in its request and gives one of four fixed calm texts, one for each cause.
+- **History.** Each recipient keeps its last 50 events: added, checked, trusted, trust removed, extra care raised or lowered, renamed and payment. An event holds a time, a kind and, for a payment, an amount. The list shows each recipient with up to six plain sentences about why RukPay is careful with it.
+- **Naming a recipient in a simulated payment.** `POST /api/v1/transactions/evaluate` takes an optional `beneficiary_id`. The server then uses the recipient's own masked identifier and ignores the request's. The age that the simulation scores is the whole hours since the recipient was added, or the smaller of that and the age in the request. A recipient on extra care adds simulated care points on top of the other points: 10 when it has not been checked or has the pressure flag, and 5 when it has been checked and has no flag. Care points never take anything away, and they stop at 10. Each simulated payment to a named recipient adds one payment event to it. A `beneficiary_id` that is not stored, has expired or has the wrong shape gets a 400 and creates no simulated vault.
+- **No lost updates.** Every change carries the version that the server read. If two requests race, one wins and the other gets a 409 `state_conflict` with the current recipient, or a 404 when the winner deleted it.
+- **Expiry.** A recipient record expires 30 days after its latest write.
+The payer's phone has a Saved recipients screen with an add form, the list and its seven actions (check, trust, remove trust, keep extra care, rename, remove with a second tap, and show history). The identifier field is uncontrolled: its text is read once, the field is cleared, the text is masked, and the raw value never reaches state, the network, storage or the console.
+### Custom payment screen and three stories (issue #3, built)
+The payer's phone has three screens, chosen with a navigation bar: Pay, Custom payment and Saved recipients. The simulation notice is on the two new screens in every state. On Custom payment the person fills:
+- an amount in rupees (a whole number of 1 or more), the hours since the recipient was added and the number of quick retries (whole numbers of 0 or more). Each value stops at 9,007,199,254,740,991, the largest whole number JSON holds exactly. Paste is never blocked, and a wrong value gets a calm message beside its field;
+- two switches: late at night, and on a call with someone they do not know;
+- a recipient, chosen from four demo contacts or from the saved recipients. Nothing can be typed there, so no raw identifier can be entered.
+Pressing Simulate sends one evaluate request, and the simulated result shows on the Pay screen and on the guardian's phone like any preset. Three stories fill the form in one tap and send nothing until Simulate is pressed. On an empty history and no recipient their simulated scores are:
+| Story | Values | Simulated score | State |
+|---|---|---|---|
+| Digital arrest call | ₹60,000, 2 hours, late at night, on a call | 90 | `LOCKED_15M` |
+| Courier and customs demand | ₹12,500, 5 hours, 1 retry, on a call | 65 | `REALITY_CHECK` |
+| KYC expiry notice | ₹4,999, 3 hours, 2 retries | 40 | `REALITY_CHECK` |
+Each story text says "simulation" and says nothing about a real payment being approved, held or cancelled.
 ## Status
 
 | Area | State |
@@ -160,8 +174,9 @@ The custom payment form with three named fraud stories (issue #3) is planned. Th
 | React front end with the two-phone demo | Built and tested: both phones, the preset bar, the reality-check dialog, the vault card with its countdown, guardian approve and block, the evidence card and the unreachable notice. Walked through once in a real browser against the local server. Not yet deployed. Spec: [`dual-screen-simulator`](.kiro/specs/dual-screen-simulator) |
 | Explained scores: `risk.Assess`, the stored `explanation`, the explanation card and the guardian summary | Built and tested. Issue #2. Spec: [`risk-intelligence`](.kiro/specs/risk-intelligence) |
 | Behavioural scoring and payment history (`risk`, `vault`, `store`) | Built and tested. Issue #4. Tested against the in-process fake only, not real DynamoDB. |
-| Saved recipient records in both stores (`BeneficiaryStore`) | Storage only. The trust rules, the `/api/v1/beneficiaries` routes and the screens are not built. Issue #5. |
-| Custom payment form and fraud stories | Planned. Issue #3. |
+| Saved recipients: records in both stores, trust rules and service (`backend/internal/beneficiary`), the six `/api/v1/beneficiaries` routes, payments that name a recipient, and the Saved recipients screen | Built and tested. Issue #5. The stores are tested against the in-process fake only, not real DynamoDB. |
+| Custom payment screen, three named fraud stories and the phone navigation | Built and tested. Issue #3. Not yet walked through in a real browser. |
+| Repo-wide import check (`backend/internal/repocheck`) | Built. No Go file imports SQLite. |
 | `infra/deploy.sh` and the SAM template | Planned |
 
 ## Architecture
@@ -178,6 +193,8 @@ The custom payment form with three named fraud stories (issue #3) is planned. Th
    signals, history   cooling-off       co-approval and veto
    → score, reasons   state machine
          │                 │
+         │          beneficiary (built)
+         │          saved recipients and trust rules
          └───────┬─────────┘
                  ▼
           store (built)
@@ -189,7 +206,7 @@ The custom payment form with three named fraud stories (issue #3) is planned. Th
      local and tests          table RukPayVaults
 ```
 
-The `risk` package imports `store` for the `VaultState` and `Contribution` types. `store` never imports `risk`. `vault` uses `risk`, `store` and `redact`, and reaches the guardian only through two small interfaces, so it never imports `guardian`. `guardian` imports `vault`, `store` and `redact`.
+The `risk` package imports `store` for the `VaultState` and `Contribution` types. `store` never imports `risk`. `beneficiary` imports `risk`, `store` and `redact`. `vault` uses `risk`, `store`, `redact` and `beneficiary`, and reaches the guardian only through two small interfaces, so it never imports `guardian`. `guardian` imports `vault`, `store` and `redact`. `httpapi` wires them all.
 
 ### Tech stack
 
@@ -212,19 +229,24 @@ rukpay/
 │   │   ├── server/              Local server, also runs as a Lambda function when AWS_LAMBDA_FUNCTION_NAME is set
 │   │   └── lambda/              Lambda entry point
 │   └── internal/
+│       ├── beneficiary/         Saved recipients: trust rules, check outcome, history, view and service
 │       ├── guardian/            Signed guardian token, approve and veto, evidence summary, event hub
-│       ├── httpapi/             The six routes, CORS, body limit, logging, config, event stream
+│       ├── httpapi/             The twelve routes, CORS, body limit, logging, config, event stream
 │       ├── redact/              Removes OTP, PIN and password values from text
+│       ├── repocheck/           One test that reads every Go file of the backend and refuses a SQLite import
 │       ├── risk/                Risk scoring: Signals, Validate, Score, MapState, Evaluate, and Assess (explanations, history, patterns)
 │       ├── store/               VaultStore, HistoryStore, BeneficiaryStore, MemoryStore, DynamoDBStore, mask validation, factory
 │       └── vault/               Cooling-off rules: transitions, lazy expiry, reality check, fast-forward, history recording
 ├── frontend/                    React and Vite app
 │   └── src/
-│       ├── components/          PhoneFrame, UserPhonePanel, GuardianPhonePanel, RealityCheckModal,
+│       ├── components/          PhoneFrame, PhoneNav, UserPhonePanel, GuardianPhonePanel, RealityCheckModal,
 │       │                        CoolingOffVaultCard, EvidenceCard, PresetBar, UnreachableNotice,
-│       │                        ExplanationCard, GuardianSummary
+│       │                        ExplanationCard, GuardianSummary, SimulationNotice, ScenarioBuilder,
+│       │                        BeneficiaryManager, VerificationDialog
 │       ├── lib/                 privacyMasker, copy, api, presets, screens, countdown,
-│       │                        simulatorReducer, vaultSync, useSimulator, explanation
+│       │                        simulatorReducer, vaultSync, useSimulator, explanation,
+│       │                        scenario, useScenarioForm, useSavedRecipients,
+│       │                        beneficiaries, beneficiaryReducer, useBeneficiaries
 │       └── test/                Vitest setup, the fetch and EventSource stubs, property-test helpers
 ├── infra/
 │   └── dynamodb-table.json      CloudFormation template for the RukPayVaults table (vaults, payment history and saved recipients share it)
@@ -454,7 +476,9 @@ aws cloudformation deploy \
   --region ap-south-1
 ```
 
-The function's role needs `dynamodb:GetItem`, `dynamodb:PutItem` and `dynamodb:Query` on the table. It needs `dynamodb:DeleteItem` too once the saved-recipient routes exist. The deploy script and role are not written yet.
+The function's IAM policy must allow `dynamodb:GetItem`, `dynamodb:PutItem`, `dynamodb:Query` and `dynamodb:DeleteItem` on the table. `Query` reads the payment history and the list of saved recipients, and `DeleteItem` removes a recipient. A policy with only `PutItem` and `GetItem` runs the vault flow but fails the history and recipient routes. The repository has no SAM template yet, and the deploy script and role are not written.
+
+The demo has one shared payer. Every visitor of one deployment shares the payment history and the list of saved recipients, until roadmap issue [#6](https://github.com/RahulKumar1119/rukpay/issues/6) adds separate accounts.
 
 ### Store behavior
 
@@ -468,7 +492,7 @@ Known gap: if an expired item has not been deleted yet, `DynamoDBStore.UpdateIf`
 
 ## API
 
-One handler serves all six routes, locally and on Lambda. Every response is JSON except the event stream, and none is cached.
+One handler serves all twelve routes, locally and on Lambda. Every response is JSON except the event stream, and none is cached. Every score, approval, hold and cancellation these routes report is simulated, and none of them is a bank outcome.
 
 | Method and path | Purpose |
 |---|---|
@@ -478,6 +502,14 @@ One handler serves all six routes, locally and on Lambda. Every response is JSON
 | `POST /api/v1/vault/{id}/demo-fast-forward` | Moves a lock to 3 seconds from now. Answers 404 unless `DEMO_MODE=true`. |
 | `GET /api/v1/vault/{id}` | The current view. A locked vault includes its `guardian_token`. A vetoed one includes `evidence_summary`. |
 | `GET /api/v1/events/stream?vault_id=` | Server-Sent Events: the current view first, then each change, with a `: keep-alive` comment every 15 seconds. Events never carry the token. |
+| `GET /api/v1/beneficiaries` | The saved recipients as a bare array, earliest added first, without history. `[]` when there are none. |
+| `POST /api/v1/beneficiaries` | `{"label", "identifier_masked", "is_late_night"?, "active_unknown_call"?}`. Answers 201 with the recipient. |
+| `GET /api/v1/beneficiaries/{id}` | One recipient with its `history`, newest first, at most 50 entries. |
+| `PATCH /api/v1/beneficiaries/{id}` | Any of `label`, `trust_level` (`NEW` or `TRUSTED`) and `protection_level` (`EXTRA_CARE` or `STANDARD`), with the optional `is_late_night` and `active_unknown_call` that say whether the request is made under pressure. All changes apply or none does. |
+| `DELETE /api/v1/beneficiaries/{id}` | Removes the recipient and its history. Answers `{"removed": true}`. |
+| `POST /api/v1/beneficiaries/{id}/verification` | `{"answers": {"coercion", "acquaintance", "secrecy"}}`, each exactly `"YES"` or `"NO"`. Answers `{"outcome": "PASSED" or "NOT_PASSED", "message"?, "beneficiary"}`. The answers are never stored. |
+
+`POST /api/v1/transactions/evaluate` also takes an optional `beneficiary_id`, which names a saved recipient (see [Saved recipients](#saved-recipients-issue-5-built)). Leave `beneficiary_age_hours` out to use the recipient's age.
 
 The view has `vault_id`, `state`, `settled`, `risk_score`, `remaining_seconds`, `reconfirm_required`, `reason`, `metadata` (masked identifiers and `amount_inr`), and, only when they apply, `guardian_token`, `evidence_summary` and `explanation` (a list of `signal`, `points` and `reason`, missing for a vault made before the feature).
 
@@ -489,15 +521,15 @@ Errors share one shape, with calm fixed messages:
 
 | Status | Codes |
 |---|---|
-| 400 | `invalid_field` (names the field), `invalid_identifier`, `invalid_request` |
+| 400 | `invalid_field` (names the field, including `beneficiary_id`), `invalid_identifier`, `invalid_request` |
 | 403 | `forbidden`: one identical body for a bad tag, a malformed token, another vault's token and an expired token |
-| 404 | `not_found` |
+| 404 | `not_found`. A missing recipient gets its own fixed message. |
 | 405 | `method_not_allowed`, with an `Allow` header |
-| 409 | `state_conflict`: the body also holds the current view as `vault` |
+| 409 | `state_conflict`: the body also holds the current view as `vault`, or the current recipient as `beneficiary`. The recipient routes add `not_ready` (with the refused `field` and one of four fixed texts), `duplicate_beneficiary` and `beneficiary_limit`. |
 | 413 | `too_large`: request bodies are limited to 64 KiB |
 | 500 | `internal`: a fixed message that never includes store text |
 
-The router is a small dispatcher in `httpapi/route.go`, because Go 1.21's `ServeMux` has no method or `{id}` patterns. On Lambda the stream closes after 25 seconds and the client falls back to polling the read route.
+The router is a small dispatcher in `httpapi/route.go`, because Go 1.21's `ServeMux` has no method or `{id}` patterns. CORS allows `GET`, `POST`, `PATCH`, `DELETE` and `OPTIONS`. The recipient routes keep the recipient id out of the log: a log line holds the method, the pattern with `{id}` and the status. On Lambda the stream closes after 25 seconds and the client falls back to polling the read route.
 
 ## Privacy and safety
 
@@ -506,8 +538,9 @@ The router is a small dispatcher in `httpapi/route.go`, because Go 1.21's `Serve
 - The server writes one log line per request: the route pattern, the status and the vault id. It never logs a body, a signal, an identifier, an amount, a token or the key, and it logs a vault id only when it has the 32-character hex shape.
 - Error messages carry only the operation name and the vault id. They never include amounts, scores or identifiers, and a client error's own text is replaced by a fixed message while the original stays reachable with `errors.Is`.
 - A payment history event holds only a time, an amount and a masked recipient reference. The stores refuse an unmasked reference before writing anything.
+- A saved recipient holds a nickname and a masked identifier only. The browser reads the identifier field once, clears it and masks it before it sends anything, and the server refuses an unmasked value. A verification stores its outcome and never the three answers. A request field the API does not declare, such as an OTP, a PIN, a password or a CVV, is dropped, and a test sends them to every route and checks that none is stored, logged or sent back.
 - Every explanation sentence is a fixed constant with no identifier, no rupee figure and no alarming word. A test scans them, so a sentence added later is checked too.
-- No package imports SQLite, and `store`, `risk` and `vault` import no logging package. Tests check this. Only `httpapi` and the entry points write output.
+- No Go file imports SQLite, and `store`, `risk` and `vault` import no logging package. Tests check this, and `backend/internal/repocheck` reads every Go file of the backend. Only `httpapi` and the entry points write output.
 
 ## Testing
 
@@ -516,10 +549,12 @@ The router is a small dispatcher in `httpapi/route.go`, because Go 1.21's `Serve
 | Unit tests | Demo presets, every tier boundary, threshold mapping, validation errors, state constants, mask formats, `NewFromEnv`, condition-expression strings, cancelled contexts |
 | Property tests (`rapid`) | Every property runs at least 1,000 generated inputs. Risk: scoring against an independent reference model, determinism, lock and pass guarantees, call monotonicity. Store: round trip, duplicates, compare-and-swap, copies, expiry, unmasked identifiers, item layout, error text. Vault: the exact transition table, creation, reality-check outcomes, lazy expiry, reconfirmation, random operation sequences checked against a model, fast-forward, the read view, calm and redacted messages. Guardian: the token round trip, any single changed byte breaking a token, confirmed approval, veto evidence, refused actions on non-locked or expired vaults, and the event hub never blocking. |
 | Phase 1 property tests | Risk: the explanation adds up to the score, shape and order, determinism, the baseline against an independent model and a frozen copy of the old `Evaluate`, window counts and tiers, exact amount deviation for every 64-bit amount, table-driven patterns, and the lock, pass and preset guarantees under any history. Store: the history and saved-recipient contracts on both adapters, and racing writers with one winner. Vault: the stored explanation through every state change, the history snapshot and the recorded event, every failure path, and concurrent evaluations leaving one event each. |
+| Saved recipient tests | `beneficiary`: the transition table against an independent model (one second before the waiting period is refused, at it is granted), the two invariants after every operation in a run of 40, history entries in the fixed order and capped at 50, every derived field of the view for any 64-bit time, verification depending only on the outcome, label and identifier rules, and 20 or more racing requests with exactly one winner. `vault` and `httpapi`: a payment that names a recipient uses its age and identifier, writes one payment event, and degrades without an error when the read or the write fails. `httpapi`: every route, status and code, the order of the checks, the 64 KiB limit, fixed error texts that hold nothing submitted, the log lines, and sentinel OTP, PIN, password, CVV and raw identifier values sent to every route and found nowhere. |
+| Compatibility tests | With no new field, an empty history and no recipient, the evaluate answer, the older routes, the state machine and the three presets are as they were. |
 | Shared contract tests | The same store properties run once against `MemoryStore` and once against `DynamoDBStore` over a fake client, so both adapters face identical tests |
 | Concurrency tests | 50 goroutines call `UpdateIf` on one id, and 50 to 64 goroutines approve or veto one locked vault, and many goroutines publish to and cancel hub subscriptions. Exactly one wins each time. Run with `-race`. |
 | HTTP tests | The six routes, CORS, the 64 KiB limit, bad JSON, identical 403 bodies, error bodies free of store text, the event stream (first event, keep-alive, change events, disconnect, the Lambda limit), log lines, and the startup configuration |
-| Import checks | No package imports SQLite. `store`, `risk` and `vault` import no logger. `vault` starts no goroutine and no timer. |
+| Import checks | No Go file of the backend imports SQLite, and `go.mod` and `go.sum` do not mention it: `backend/internal/repocheck` reads every package directory. `store`, `risk` and `vault` import no logger. `vault` starts no goroutine and no timer. |
 
 ### Front end
 
@@ -530,8 +565,9 @@ Run them with `npm test` in `frontend/`. Everything uses a stubbed `fetch` and a
 | Unit tests (Vitest) | The privacy masker, the API client (base URL, JSON, timeout, abort, error mapping), the presets, the countdown hook with fake timers, the event stream and its polling fallback |
 | Property tests (`fast-check`) | The masking formats, no long digit run surviving, hashing, deep and idempotent redaction, no secret in an outbound body, errors that carry the server's fields and no secrets, one screen for every view, countdown arithmetic, the reducer (token kept, foreign views dropped, newest arrival wins, no leftovers after a new preset), terminal states stopping the sync, and calm copy. Each runs 1,000 inputs, except the two that render the dialog, which run 100. |
 | Explanation tests | The card and the guardian summary (order, points as text, the empty list, a missing explanation, markup kept as text), reading the explanation, and a calm-copy and reading-grade check over every new string |
+| Recipient and custom payment tests | Whole-number reading for any text (empty, signs, decimals, exponents, separators, 400-digit strings, values at and above 9,007,199,254,740,992), the request body equal to the form, messages that stay until the person acts, the add form masking every kind of identifier and keeping the raw text nowhere, the recipient rows and their seven actions, the three-question dialog with its focus trap, the phone navigation, and the Simulate flow from a press to the state screen and the guardian alert. |
 | Component tests (Testing Library) | The whole App: each preset, the reality-check dialog (order, Back, focus trap), the locked state, guardian approval (two taps, 403, 409), the veto and the evidence card, and the unreachable notice |
-| Smoke checks | The source holds no storage, cookie, console or pure red. A locked-to-approved flow writes nothing. Every control is at least 48 pixels with 12 pixel gaps, text reaches 7:1, and the dependencies are React and `lucide-react` only. |
+| Smoke checks | The source holds no storage, cookie, console, paste blocker or pure red. A locked-to-approved flow writes nothing. Every control is at least 48 pixels with 12 pixel gaps, text reaches 7:1, and the dependencies are React and `lucide-react` only. |
 
 ### Continuous integration
 
@@ -548,7 +584,7 @@ The project uses spec-driven development. Each feature has requirements, a desig
 | [`behavioral-risk-engine`](.kiro/specs/behavioral-risk-engine) | All tasks complete |
 | [`cooling-off-vault`](.kiro/specs/cooling-off-vault) | All tasks complete: the store changes, `vault`, `guardian`, `httpapi` and the two entry points. |
 | [`dual-screen-simulator`](.kiro/specs/dual-screen-simulator) | All tasks complete: the masker, copy, API client, presets, screens, countdown, reducer, live sync, the hook, the components, the App and the smoke checks. |
-| [`risk-intelligence`](.kiro/specs/risk-intelligence) | In progress. Roadmap phase 1, with its tasks linked to issues #2 to #5. The tasks for #2 and #4 are done, and saved-recipient storage for #5 is done. The saved-recipient rules, API and screens (#5) and the custom payment screen (#3) are not started. |
+| [`risk-intelligence`](.kiro/specs/risk-intelligence) | Roadmap phase 1, with its tasks linked to issues #2 to #5. Built: explained scores (#2), behavioural scoring (#4), saved recipients with trust rules, the API and the screen (#5), the custom payment screen and the three stories (#3), and this README and the repo-wide import check. The last tasks are the full verification and the final checkpoint. |
 
 Always-on guidance lives in `.kiro/steering/`: the tech stack, the anti-panic UX and privacy rules, and the skills each part of the code must use. A roadmap file there records the phases, their order and the open decisions, and loads when the work is about the roadmap. Two hooks in `.kiro/hooks/` run the Go tests when backend code changes and check front-end files for alarmist wording and unmasked data. A third, Roadmap status, runs by hand and lists which roadmap sub-issues are open.
 
@@ -558,13 +594,14 @@ Built so far:
 
 1. ~~React front end with the two-phone layout and the three one-click presets.~~ Built, with smoke checks for the project-wide rules (no storage, console or pure red, 48 pixel controls, 7:1 contrast, no state library).
 2. ~~Explained scores (#2).~~ Built.
-3. ~~Behavioural risk detection (#4).~~ Backend built.
+3. ~~Behavioural risk detection (#4).~~ Built.
+4. ~~Saved recipients with trust rules, the API and a screen (#5).~~ Built.
+5. ~~A custom payment form and three named fraud stories (#3).~~ Built.
 
 Next, from [issue #1](https://github.com/RahulKumar1119/rukpay/issues/1), in this order. The simulation boundary applies to all of it: RukPay does not make, hold or cancel a real payment.
 
 | Phase | Issues | What |
 |---|---|---|
-| 1 | [#5](https://github.com/RahulKumar1119/rukpay/issues/5), [#3](https://github.com/RahulKumar1119/rukpay/issues/3) | Saved recipients with trust rules, the API and a screen. Then a custom payment form and three named fraud stories. |
 | 2 | [#6](https://github.com/RahulKumar1119/rukpay/issues/6), [#7](https://github.com/RahulKumar1119/rukpay/issues/7), [#8](https://github.com/RahulKumar1119/rukpay/issues/8) | Separate payer and guardian accounts, guardian devices and notifications, several guardians with an audit trail. |
 | 3 | [#9](https://github.com/RahulKumar1119/rukpay/issues/9), [#10](https://github.com/RahulKumar1119/rukpay/issues/10), [#11](https://github.com/RahulKumar1119/rukpay/issues/11) | Payment history, weekly and monthly analytics, personal protection settings within safe limits. |
 | 4 | [#12](https://github.com/RahulKumar1119/rukpay/issues/12), [#13](https://github.com/RahulKumar1119/rukpay/issues/13) | Hindi and regional languages, and a senior-friendly interface. |
