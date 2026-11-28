@@ -719,41 +719,42 @@ Tests sit next to the code they test. Backend property tests use `pgregory.net/r
     - **Property 34: Form messages stay until the stated events** (random sequences of edits, switches, recipient choices, story and Preset presses, failed and valid submits, and fake time)
     - **Validates: Requirements 5.4, 26.7**
 
-- [ ] 22. Build the custom payment screen
+- [x] 22. Build the custom payment screen
   - GitHub issue: #3 (https://github.com/RahulKumar1119/rukpay/issues/3)
-  - [ ] 22.1 Complete `ScenarioBuilder.tsx`
+  - [x] 22.1 Complete `ScenarioBuilder.tsx`
     - Files: `src/components/ScenarioBuilder.tsx`, `src/lib/useSavedRecipients.ts` (loads the list once on mount through `listBeneficiaries`, aborts on unmount, reports loading, ready, empty or failed)
     - Replace the shell: heading, intro, `SimulationNotice`; the three story buttons with their descriptions visible; amount, hours and retries as `type="text"`, `inputMode="numeric"`, `autoComplete="off"`, with no `onPaste`, no `maxLength` and no input filter; each message in a persistent `aria-live="polite"` container with `aria-invalid` and `aria-describedby` set only while it exists; two `role="switch"` rows; a recipient `<fieldset>` with two radio groups, each with its own visible heading, the Demo_Contacts first and the saved recipients second (its loading, failure or empty sentence directly under the second heading), no radio selected at first; Simulate and, while busy, a `role="status"` line "Checking this payment…" with all its buttons disabled. On a failed submit focus the first bad field
     - **Design conflict C-2:** a story press keeps a Demo_Contact (see task 21.1)
+    - **Done, with one note:** task 19.12 had not been built, so there was no shell. This task created `ScenarioBuilder.tsx` whole and a `PhoneNav.tsx` with only the Pay and Custom payment choices (`grid-cols-2`). Task 19.12 must add the third choice, Saved recipients, to the `SCREENS` list in `PhoneNav.tsx` and switch the grid to `grid-cols-3`, and it must not recreate `PhoneNav.tsx` or `ScenarioBuilder.tsx`. `App.presets.test.tsx` counts five buttons (three Presets and two nav choices) and becomes six
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.7, 5.8, 5.9, 5.10, 5.12, 5.13, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9, 6.10, 7.1, 7.5, 7.6, 8.4, 8.7, 8.8, 26.1, 26.2, 26.3, 26.5, 26.6, 26.7, 26.8_
 
-  - [ ] 22.2 Wire the builder into `App` and the payer phone
+  - [x] 22.2 Wire the builder into `App` and the payer phone
     - Files: `src/App.tsx`, `src/components/UserPhonePanel.tsx`, `src/components/PresetBar.tsx`
     - Call `useScenarioForm` once in `App` and pass it down; the Preset buttons call `form.clearMessages()`; Simulate calls `sim.startScenario` and sends a `rejected` result to `form.reject`; the panel shows the unreachable notice above the builder on the custom screen and hides the masked payee line when `payeeMasked` is empty; all three Preset buttons are disabled while a request is in flight
     - _Requirements: 5.4, 5.7, 8.1, 8.2, 8.3, 8.4, 8.5, 8.10, 8.11, 7.6_
 
-  - [ ] 22.3 Write builder component tests for values and messages
+  - [x] 22.3 Write builder component tests for values and messages
     - File: `src/components/ScenarioBuilder.test.tsx`
     - Typing and pasting into the three fields and toggling both switches; the amount values empty, `0`, `-5`, `12.5`, `abc`, `9007199254740992` and the hours and retry values empty, `-1`, `1.5`, `abc`, `9007199254740992`, each with its message beside the field, `aria-invalid`, `aria-describedby`, no request, and the message kept until the value is corrected; the accepted bounds `1`, `9007199254740991` and `0`, `9007199254740991` send one request; a server error with a field puts its message beside that field and one without puts it above Simulate
     - _Requirements: 5.2, 5.3, 5.4, 5.5, 5.7, 5.11, 5.13, 28.2_
 
-  - [ ] 22.4 Write builder component tests for recipients and stories
+  - [x] 22.4 Write builder component tests for recipients and stories
     - File: `src/components/ScenarioBuilder.recipient.test.tsx`
     - The request body for a Demo_Contact in each of the account, UPI and phone formats and for a saved recipient (exact equality, so an extra, missing or renamed key fails); the hours field after each choice; the saved-recipient load failure and empty messages; each story button's exact values and description with no request sent before Simulate; a story keeps a Demo_Contact and clears a saved recipient (C-2)
     - _Requirements: 6.2, 6.3, 6.4, 6.5, 6.6, 6.8, 6.9, 6.10, 7.1, 7.2, 7.3, 7.4, 7.5, 7.8, 28.2_
 
-  - [ ]* 22.5 Write property test for invalid values
+  - [x]* 22.5 Write property test for invalid values
     - File: `src/components/ScenarioBuilder.invalid.pbt.test.tsx`
     - **Property 31: The request body equals the form** (component half, at least 100 runs: any amount, hours or retry text that is not a whole number in range sends no request and shows the message beside that field)
     - **Validates: Requirements 5.2, 5.3, 8.1**
     - _Requirements: 28.3_
 
-  - [ ] 22.6 Write the Simulate flow tests
+  - [x] 22.6 Write the Simulate flow tests
     - File: `src/App.simulate.test.tsx`
     - Simulate sends one evaluate request with the form values; the previous vault is gone from both phones before the request; every button is disabled with "Checking this payment…" while the request is in flight; the response switches the navigation to Pay and shows the state screen, the explanation card and, for LOCKED_15M, the guardian alert; a 400 and a network failure behave as Requirement 8.11 says; the three Presets still send their shipped bodies and reach their states; no login or setup step
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.7, 8.9, 8.10, 8.11, 23.6, 28.2, 28.9_
 
-  - [ ] 22.7 Extend the smoke tests for the builder
+  - [x] 22.7 Extend the smoke tests for the builder
     - File: `src/test/smoke.test.ts`
     - Add `onPaste` to the forbidden-source scan and add scenes: the empty builder, the builder with a validation message and after a story fill. Keep every shipped rule
     - _Requirements: 5.13, 26.1, 26.3, 26.4, 28.8_
