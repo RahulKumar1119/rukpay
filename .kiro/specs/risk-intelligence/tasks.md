@@ -503,7 +503,7 @@ Tests sit next to the code they test. Backend property tests use `pgregory.net/r
     - **Property 17: Every failure path gives today's result** (a failed beneficiary read adds 0 care points and no PAYMENT; a failed, conflicting or expired PAYMENT write leaves the vault as it was)
     - **Validates: Requirements 12.11, 18.10, 18.12**
 
-- [ ] 15. Checkpoint - Backend risk, storage and vault work for #5
+- [x] 15. Checkpoint - Backend risk, storage and vault work for #5
   - Run in `backend/`: `gofmt -l .` (no output), `go vet ./...`, `go test -race -count=1 ./... -rapid.checks=1000`
   - Ensure all tests pass, ask the user if questions arise.
 
