@@ -337,7 +337,7 @@ Tests sit next to the code they test. Backend property tests use `pgregory.net/r
   - Run in `backend/`: `gofmt -l .` (no output), `go vet ./...`, `go test -race -count=1 ./... -rapid.checks=1000`
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 11. Store beneficiary records
+- [x] 11. Store beneficiary records
   - GitHub issue: #5 (https://github.com/RahulKumar1119/rukpay/issues/5)
   - [x] 11.1 Define the beneficiary types and interface in `backend/internal/store/beneficiary.go`
     - `TrustLevel` (`NEW`, `TRUSTED`), `ProtectionLevel` (`EXTRA_CARE`, `STANDARD`), `HistoryEntry{At, Kind, AmountINR}`, `BeneficiaryRecord` (id, label, masked identifier, added time, `VerifiedAt *int64`, trust, protection, pressure flag, version, payment count, `FirstPaymentINR *int64`, `History []HistoryEntry`, `ExpiresAt`) with `dynamodbav` tags, `BeneficiaryTTLSeconds = 2_592_000`, a deep `clone()`, and `BeneficiaryStore` with `CreateBeneficiary`, `GetBeneficiary`, `ListBeneficiaries`, `ReplaceBeneficiary(ctx, payer, id, expectedVersion, next)` and `DeleteBeneficiary(ctx, payer, id, expectedVersion)`
@@ -559,7 +559,7 @@ Tests sit next to the code they test. Backend property tests use `pgregory.net/r
     - With no new field, an empty history and no recipient, the evaluate response has the same `state`, `risk_score`, `settled`, `remaining_seconds`, `reconfirm_required`, `metadata` and token fields as before; the six old routes keep their methods, statuses and codes; the vault state machine, 900 s lock, lazy expiry and fast-forward behave as before; the three Presets keep their states after history and recipients exist
     - _Requirements: 23.1, 23.2, 23.3, 23.6, 9.9_
 
-- [ ] 17. Checkpoint - HTTP API for #5
+- [x] 17. Checkpoint - HTTP API for #5
   - Run in `backend/`: `gofmt -l .` (no output), `go vet ./...`, `go test -race -count=1 ./... -rapid.checks=1000`
   - Ensure all tests pass, ask the user if questions arise.
 
@@ -670,7 +670,7 @@ Tests sit next to the code they test. Backend property tests use `pgregory.net/r
     - Add scenes: manager empty, with indicators, with a `not_ready` note, with the dialog open, with the Remove confirmation, and the navigation. Extend the hit-area and 12px-gap class checks to `input` fields and `label` rows. Keep every shipped rule (no storage, console, pure red, 7:1 contrast, dependencies only `react`, `react-dom` and `lucide-react`)
     - _Requirements: 26.1, 26.2, 26.3, 26.4, 26.5, 26.6, 26.7, 26.9, 28.8_
 
-- [ ] 20. Checkpoint - Front end for #5
+- [x] 20. Checkpoint - Front end for #5
   - Run in `frontend/`: `npm run typecheck`, `npm run build`, `npm test`
   - Ensure all tests pass, ask the user if questions arise.
 
@@ -763,7 +763,7 @@ Tests sit next to the code they test. Backend property tests use `pgregory.net/r
     - Add `onPaste` to the forbidden-source scan and add scenes: the empty builder, the builder with a validation message and after a story fill. Keep every shipped rule
     - _Requirements: 5.13, 26.1, 26.3, 26.4, 28.8_
 
-- [ ] 23. Checkpoint - Front end for #3
+- [x] 23. Checkpoint - Front end for #3
   - Run in `frontend/`: `npm run typecheck`, `npm run build`, `npm test`
   - Ensure all tests pass, ask the user if questions arise.
 
@@ -781,22 +781,25 @@ Tests sit next to the code they test. Backend property tests use `pgregory.net/r
     - **Done, with these choices:** the existing section "Explanations and behaviour" became "Risk intelligence", so its first sentence is the simulation sentence. The README now says that phase 1 is built (#2 to #5), but that the custom payment screen and the saved recipients screen have not been walked through in a real browser, and that the stores are tested against the in-process fake only. A scan of the section found no sentence about a score, an approval, a hold or a cancellation without a "simulat" word
     - _Requirements: 25.7, 14.1, 12.1, 13.3, 20.2_
 
-- [ ] 25. Run the whole verification
+- [x] 25. Run the whole verification
   - GitHub issues: #2 (https://github.com/RahulKumar1119/rukpay/issues/2), #3 (https://github.com/RahulKumar1119/rukpay/issues/3), #4 (https://github.com/RahulKumar1119/rukpay/issues/4) and #5 (https://github.com/RahulKumar1119/rukpay/issues/5)
-  - [ ] 25.1 Run the backend checks and fix any failure
+  - [x] 25.1 Run the backend checks and fix any failure
     - In `backend/`: `gofmt -l .` prints nothing, `go vet ./...`, `go test -race -count=1 ./... -rapid.checks=1000`, and `go build ./cmd/server ./cmd/lambda`
+    - **Done.** `gofmt -l .` printed nothing, `go vet ./...` passed, `go test -race -count=1 ./... -rapid.checks=1000` passed in all eight packages with tests (`beneficiary`, `guardian`, `httpapi`, `redact`, `repocheck`, `risk`, `store`, `vault`), and `go build ./cmd/server` and `GOOS=linux GOARCH=arm64 go build -tags lambda.norpc ./cmd/lambda` both built. No `testdata` directory was left behind
     - _Requirements: 23.7, 27.1_
 
-  - [ ] 25.2 Run the frontend checks and fix any failure
+  - [x] 25.2 Run the frontend checks and fix any failure
     - In `frontend/`: `npm run typecheck`, `npm run build`, `npm test` (a single run, zero failed or skipped tests, no network). Confirm `package.json` runtime dependencies are still `react`, `react-dom` and `lucide-react`
+    - **Done.** `npm run typecheck` and `npm run build` passed, and `npm test` ran 56 files and 879 tests with none failed or skipped. The runtime dependencies are `lucide-react`, `react` and `react-dom`
     - _Requirements: 26.9, 28.10_
 
-  - [ ] 25.3 Audit the edits to existing tests and the privacy rules
+  - [x] 25.3 Audit the edits to existing tests and the privacy rules
     - Run `git diff --name-status` for test files that existed before this work. The only edits allowed are `"explanation"` in `store/types_test.go` (design conflict C-1), the one added key in tests that pin an exact View or response key set (Requirement 23.7), and helper code in `store/fake_dynamodb_test.go`. No existing assertion may change
     - Search `backend` and `frontend/src` for `sqlite`, `console.`, `localStorage`, `sessionStorage` and `document.cookie` outside tests, and for any field named `otp`, `pin`, `password`, `passcode` or `cvv` in a new type. Fix anything found
+    - **Done. Findings from the audit, from `git diff` between the commit before the spec (`e57ee02^`) and now:** fourteen test files that existed before this work changed. (a) Allowed: `"explanation"` in `store/types_test.go`, helper code in `store/fake_dynamodb_test.go`, and the one added key `beneficiary_id` in `vault/types_test.go`, which pins the key set of `EvaluateRequest`. (b) Not on the list, and needed to compile: ten backend test files compared a `VaultRecord` or a `View` with `!=` or `==`, and the record became non-comparable when it gained the `Explanation` slice. Each such comparison is now `reflect.DeepEqual` with the same meaning (`guardian/pbt_actions_test.go`, `guardian/pbt_token_test.go`, `httpapi/pbt_requests_test.go`, `vault/pbt_expiry_test.go`, `pbt_fastforward_test.go`, `pbt_realitycheck_test.go`, `pbt_transitions_test.go` and `vault_test.go`). (c) Not on the list: `frontend/src/App.presets.test.tsx` asserted three buttons on the page and now asserts six, because the phone navigation adds three. (d) Task 19.14 allowed: the 12 pixel check in `frontend/src/test/smoke.test.ts` now covers fields and rows, and a comment in `frontend/src/test/stubs.ts` grew. No assertion was weakened. Items (b) and (c) are for the user to accept or to reverse. The search for `sqlite`, `console.`, `localStorage`, `sessionStorage` and `document.cookie` outside tests found only a comment in `frontend/src/lib/api.ts` that says nothing writes to the console, and no new type has a field named `otp`, `pin`, `password`, `passcode` or `cvv`
     - _Requirements: 23.7, 24.6, 24.7_
 
-- [ ] 26. Final checkpoint - Ensure all tests pass
+- [x] 26. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes
