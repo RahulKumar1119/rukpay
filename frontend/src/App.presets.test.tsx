@@ -177,7 +177,7 @@ describe("App presets", () => {
       expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
       expect(screen.queryByLabelText(/password|email|username/i)).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /log ?in|sign ?(in|up)|register/i })).not.toBeInTheDocument();
-      expect(screen.getAllByRole("button")).toHaveLength(3);
+      expect(screen.getAllByRole("button")).toHaveLength(5); // the three presets and the two phone screens
     });
 
     it("shows the three presets first, then the payer's phone, then the guardian's phone", () => {

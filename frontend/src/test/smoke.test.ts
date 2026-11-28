@@ -74,6 +74,7 @@ const FORBIDDEN: [string, RegExp][] = [
   ["mock switch", /\b(VITE_MOCK|MOCK_MODE|USE_MOCK|mockData|mockApi|fakeView)\b/i],
   ["import from the test folder", /from\s+["'][^"']*\/test\/[^"']*["']/],
   ["a fabricated vault view", /\bvault_id\s*:\s*["'`]/],
+  ["a paste handler", /\bonPaste\b/],
 ];
 
 /** What is wrong with one source text, by rule name. */
@@ -103,6 +104,7 @@ describe("the source", () => {
     expect(violationsIn("const view = { vault_id: 'x' }")).toEqual(["a fabricated vault view"]);
     expect(violationsIn('import { makeView } from "../test/stubs";')).toEqual(["import from the test folder"]);
 
+    expect(violationsIn("<input onPaste={(e) => e.preventDefault()} />")).toEqual(["a paste handler"]);
     expect(violationsIn("// localStorage and console.log are not used\nconst a = 1;")).toEqual([]);
     expect(violationsIn("/* document.cookie, #FF0000 */ const a = 1;")).toEqual([]);
     expect(violationsIn("The console. An error says nothing.")).toEqual([]);
@@ -266,6 +268,14 @@ const FULL_EXPLANATION: ExplanationItem[] = [
   { signal: "behaviour_cap", points: -5, reason: "The extra points from recent activity have an upper limit." },
   { signal: "score_cap", points: -10, reason: "The total cannot go above its upper limit." },
 ];
+/** Opens the custom payment screen with an empty list of saved recipients. */
+async function openCustomScreen() {
+  const harness = renderApp();
+  harness.fetchStub.respond(200, []);
+  fireEvent.click(userPhone().getByRole("button", { name: "Custom payment" }));
+  await userPhone().findByText("No recipients are saved yet.");
+  return harness;
+}
 const SCENES: [string, () => Promise<unknown>][] = [
   ["nothing chosen yet", async () => void renderApp()],
   ["INSTANT_PASS", () => showState(view("INSTANT_PASS"))],
@@ -363,6 +373,29 @@ const SCENES: [string, () => Promise<unknown>][] = [
       await showState(view("GUARDIAN_APPROVED", { settled: true, risk_score: 95, explanation: FULL_EXPLANATION }));
       await userPhone().findByRole("region", { name: "Why RukPay looked closer" });
       expect(screen.queryByRole("region", { name: "What RukPay noticed" })).not.toBeInTheDocument();
+    },
+  ],
+  [
+    "the empty custom payment screen",
+    async () => {
+      await openCustomScreen();
+    },
+  ],
+  [
+    "the custom payment screen with validation messages",
+    async () => {
+      await openCustomScreen();
+      fireEvent.change(userPhone().getByLabelText("Amount in rupees"), { target: { value: "abc" } });
+      fireEvent.click(userPhone().getByRole("button", { name: "Simulate" }));
+      await userPhone().findAllByText("Please enter a whole number of 1 or more.");
+    },
+  ],
+  [
+    "the custom payment screen after a story fill",
+    async () => {
+      await openCustomScreen();
+      fireEvent.click(userPhone().getByRole("button", { name: "Digital arrest call" }));
+      await waitFor(() => expect(userPhone().getByLabelText("Amount in rupees")).toHaveValue("60000"));
     },
   ],
 ];
