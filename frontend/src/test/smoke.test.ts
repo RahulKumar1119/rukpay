@@ -19,6 +19,7 @@ import {
   userPhone,
   view,
 } from "./appHarness";
+import { ALL_INDICATORS, aunt, makeBeneficiary, refusal } from "./beneficiaryStubs";
 
 // ---------------------------------------------------------------------------
 // The files under test, read as text. Vite reads them at build time, so no
@@ -268,6 +269,15 @@ const FULL_EXPLANATION: ExplanationItem[] = [
   { signal: "behaviour_cap", points: -5, reason: "The extra points from recent activity have an upper limit." },
   { signal: "score_cap", points: -10, reason: "The total cannot go above its upper limit." },
 ];
+/** Opens the saved recipients screen with the list the server sends. */
+async function openSavedScreen(list: ReturnType<typeof aunt>[] = []) {
+  const harness = renderApp();
+  harness.fetchStub.respond(200, list);
+  fireEvent.click(userPhone().getByRole("button", { name: "Saved recipients" }));
+  await userPhone().findByRole("heading", { name: "Saved recipients", level: 2 });
+  await waitFor(() => expect(userPhone().queryByText("Loading saved recipients…")).not.toBeInTheDocument());
+  return harness;
+}
 /** Opens the custom payment screen with an empty list of saved recipients. */
 async function openCustomScreen() {
   const harness = renderApp();
@@ -376,6 +386,53 @@ const SCENES: [string, () => Promise<unknown>][] = [
     },
   ],
   [
+    "the saved recipients screen, empty",
+    async () => {
+      await openSavedScreen();
+      await userPhone().findByText("No recipients yet. Add one above.");
+    },
+  ],
+  [
+    "the saved recipients screen with every indicator",
+    async () => {
+      await openSavedScreen([makeBeneficiary({ label: "Everything", age_hours: 2, indicators: ALL_INDICATORS, protection_level: "EXTRA_CARE" })]);
+      await userPhone().findByText("The first payment was large.");
+    },
+  ],
+  [
+    "the saved recipients screen with a not_ready note",
+    async () => {
+      const { fetchStub } = await openSavedScreen([aunt()]);
+      fetchStub.respond(409, refusal("not_ready", "RukPay needs more time before it can trust this recipient."));
+      fireEvent.click(userPhone().getByRole("button", { name: "Trust this recipient" }));
+      await userPhone().findByText("RukPay needs more time before it can trust this recipient.");
+    },
+  ],
+  [
+    "the recipient check dialog",
+    async () => {
+      await openSavedScreen([aunt()]);
+      fireEvent.click(userPhone().getByRole("button", { name: "Check this recipient" }));
+      await screen.findByRole("dialog");
+    },
+  ],
+  [
+    "the Remove confirmation",
+    async () => {
+      await openSavedScreen([aunt()]);
+      fireEvent.click(userPhone().getByRole("button", { name: "Remove" }));
+      await userPhone().findByText("The recipient and its history will be removed from the shared list.");
+    },
+  ],
+  [
+    "the saved recipients screen with a detail that could not be hidden",
+    async () => {
+      await openSavedScreen();
+      fireEvent.click(userPhone().getByRole("button", { name: "Add recipient" }));
+      await userPhone().findByText("That detail could not be hidden. Please check it and try again.");
+    },
+  ],
+  [
     "the empty custom payment screen",
     async () => {
       await openCustomScreen();
@@ -400,7 +457,11 @@ const SCENES: [string, () => Promise<unknown>][] = [
   ],
 ];
 
-/** Runs `check` on every scene, one at a time, with a clean page for each. */
+/** The labels that wrap a switch, a radio or a checkbox: the whole row is the hit area. */
+function choiceRows(): HTMLElement[] {
+  return Array.from(document.querySelectorAll<HTMLElement>("label")).filter((label) => label.querySelector("input") !== null);
+}
+/** Runs `check` on every scene, with a clean page for each. */
 async function inEveryScene(check: (scene: string) => void): Promise<void> {
   for (const [name, setup] of SCENES) {
     await setup();
@@ -455,16 +516,22 @@ describe("the app while it runs", () => {
       }
     });
   });
-
+  it("gives every text field and every switch or radio row a height of at least 48 pixels, by class", async () => {
+    await inEveryScene((scene) => {
+      for (const field of Array.from(document.querySelectorAll<HTMLElement>('input[type="text"]'))) {
+        expect(field, `${scene}: the field "${field.getAttribute("name")}"`).toHaveClass("min-h-12");
+      }
+      for (const row of choiceRows()) expect(row, `${scene}: the row "${row.textContent?.trim()}"`).toHaveClass("min-h-12");
+    });
+  });
   it("leaves at least 12 pixels between neighbouring controls, by class", async () => {
     await inEveryScene((scene) => {
-      const parents = new Set(
-        Array.from(document.querySelectorAll<HTMLElement>("button, a[href]"))
-          .map((control) => control.parentElement)
-          .filter((parent): parent is HTMLElement => parent !== null),
-      );
+      const controls = [...Array.from(document.querySelectorAll<HTMLElement>("button, a[href], input[type=\"text\"]")), ...choiceRows()];
+      const parents = new Set(controls.map((control) => control.parentElement).filter((parent): parent is HTMLElement => parent !== null));
       for (const parent of parents) {
-        const neighbours = Array.from(parent.children).filter((child) => child.matches("button, a[href]"));
+        const neighbours = Array.from(parent.children).filter(
+          (child) => child.matches('button, a[href], input[type="text"]') || (child.tagName === "LABEL" && child.querySelector("input") !== null),
+        );
         if (neighbours.length < 2) continue;
         // gap-3 is 12 pixels. Anything from gap-3 up is enough.
         const gap = Array.from(parent.classList).some((name) => /^gap-(3|4|5|6|7|8|9|10|11|12)$/.test(name));
@@ -472,7 +539,6 @@ describe("the app while it runs", () => {
       }
     });
   });
-
   it("gives every icon-only control an accessible name, and hides the icons that only decorate", async () => {
     await inEveryScene((scene) => {
       for (const control of Array.from(document.querySelectorAll<HTMLElement>("button, a[href]"))) {
