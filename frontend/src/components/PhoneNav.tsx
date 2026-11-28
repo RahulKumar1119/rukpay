@@ -3,11 +3,8 @@ import { COPY } from "../lib/copy";
 import type { PhoneScreen } from "../lib/simulatorReducer";
 import { BUTTON_ACTION, BUTTON_QUIET } from "./ui";
 
-/**
- * The screens of the payer's phone that exist so far, in order. The saved
- * recipients screen joins this list with the recipients manager.
- */
-const SCREENS: readonly PhoneScreen[] = ["pay", "custom"];
+/** The three screens of the payer's phone, in order. */
+const SCREENS: readonly PhoneScreen[] = ["pay", "custom", "saved"];
 
 export interface PhoneNavProps {
   current: PhoneScreen;
@@ -22,7 +19,7 @@ export interface PhoneNavProps {
 export function PhoneNav({ current, onSelect }: PhoneNavProps) {
   return (
     <nav aria-label={COPY.phoneNav.groupLabel}>
-      <ul className="grid grid-cols-2 gap-3">
+      <ul className="grid grid-cols-3 gap-3">
         {SCREENS.map((screen) => {
           const selected = screen === current;
           return (
@@ -31,7 +28,7 @@ export function PhoneNav({ current, onSelect }: PhoneNavProps) {
                 type="button"
                 aria-current={selected ? "page" : undefined}
                 onClick={() => onSelect(screen)}
-                className={`${selected ? BUTTON_ACTION : BUTTON_QUIET} w-full text-base ${selected ? "font-bold" : ""}`}
+                className={`${selected ? BUTTON_ACTION : BUTTON_QUIET} w-full !px-2 text-base ${selected ? "font-bold" : ""}`}
               >
                 {selected && <Check aria-hidden="true" className="h-5 w-5 shrink-0" />}
                 <span>{COPY.phoneNav[screen]}</span>

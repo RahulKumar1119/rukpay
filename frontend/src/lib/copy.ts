@@ -214,6 +214,93 @@ export const COPY = {
     contactNew: "New contact",
     contactFresh: "Just added contact",
   },
+  /**
+   * The saved recipients screen. Trust and care show as plain words, never as
+   * the codes the server sends. The history and indicator sentences are the
+   * ones Requirements 19.8 and 21.15 ask for.
+   */
+  beneficiary: {
+    heading: "Saved recipients",
+    sharedNote: "This list is shared demo data. Anyone using this demo can see it.",
+    nicknamePrompt: "Please use a nickname, not a full name.",
+    addHeading: "Add a recipient",
+    labelLabel: "Nickname",
+    kindLegend: "What do you have for them?",
+    kindAccount: "Account",
+    kindUpi: "UPI",
+    kindPhone: "Phone",
+    idLabelAccount: "Account number",
+    idLabelUpi: "UPI id",
+    idLabelPhone: "Phone number",
+    idHint: "RukPay hides most of it before sending, and does not keep what you type.",
+    lateNightLabel: "It is late at night right now",
+    unknownCallLabel: "I am on a call with someone I do not know",
+    switchesHint: "These switches also apply when you choose Trust this recipient.",
+    add: "Add recipient",
+    notMasked: "That detail could not be hidden. Please check it and try again.",
+    pressureAdded: "RukPay will wait longer before it can trust this recipient.",
+    empty: "No recipients yet. Add one above.",
+    loading: "Loading saved recipients…",
+    trustNew: "Not trusted yet",
+    trustTrusted: "Trusted",
+    careExtra: "Extra care is on",
+    careStandard: "Standard care",
+    check: "Check this recipient",
+    trust: "Trust this recipient",
+    removeTrust: "Remove trust",
+    keepCare: "Keep extra care",
+    rename: "Rename",
+    remove: "Remove",
+    showHistory: "Show history",
+    hideHistory: "Hide history",
+    save: "Save",
+    cancel: "Cancel",
+    confirmRemove: "Yes, remove",
+    removeNote: "The recipient and its history will be removed from the shared list.",
+    renameLabel: "New nickname",
+    historyHeading: "History",
+    historyEmpty: "Nothing has happened with this recipient yet.",
+    // Time words. `agoText` builds "2 hours ago" and "3 days ago" from them.
+    lessThanHour: "less than 1 hour",
+    hour: "hour",
+    hours: "hours",
+    day: "day",
+    days: "days",
+    ago: "ago",
+    added: "Added",
+    // One sentence for each Risk_Indicator. ADDED_RECENTLY is built by `addedText`.
+    indicatorUnderPressure: "It was added in a hurry, or the checks were not passed.",
+    indicatorNotVerified: "It has not been checked yet.",
+    indicatorWaiting: "RukPay is still waiting before it can be trusted.",
+    indicatorFirstPaymentLarge: "The first payment was large.",
+    indicatorExtraCare: "Extra care is on.",
+    // One phrase for each kind of history entry.
+    historyAdded: "Added to your list",
+    historyVerified: "Checked and passed",
+    historyNotPassed: "Checked, and extra care kept",
+    historyTrusted: "Marked as trusted",
+    historyTrustRemoved: "Trust removed",
+    historyRaised: "Extra care turned on",
+    historyLowered: "Extra care turned down",
+    historyRenamed: "Renamed",
+    historyPayment: "Payment simulated",
+  },
+  /** The three questions about a new recipient. The wording is fixed by Requirement 17.8. */
+  verification: {
+    title: "Check this recipient",
+    intro: "Take your time. There is no rush.",
+    questions: [
+      "Did someone on a phone or video call ask you to add this person?",
+      "Do you know this person, and have you spoken to them on a number you already had?",
+      "Did anyone ask you to keep this person a secret from your family or bank?",
+    ],
+    yes: "Yes",
+    no: "No",
+    back: "Back",
+    sending: "Checking your answers…",
+    progress: "Question",
+    of: "of",
+  },
 } as const;
 
 /**
@@ -222,7 +309,7 @@ export const COPY = {
  * these groups only, because the older strings predate the rules. A later group
  * is added here when it is added to `COPY`.
  */
-export const NEW_COPY_GROUPS: readonly (keyof typeof COPY)[] = ["explanation", "simulationNotice", "phoneNav", "scenario"];
+export const NEW_COPY_GROUPS: readonly (keyof typeof COPY)[] = ["explanation", "simulationNotice", "phoneNav", "scenario", "beneficiary", "verification"];
 
 /** How many questions the reality check asks. */
 export const QUESTION_COUNT = COPY.realityCheck.questions.length;
@@ -253,6 +340,29 @@ export function pointsText(points: number): string {
 export function totalText(total: number): string {
   return `${COPY.explanation.total}: ${wholeText(total)} ${pointWord(total)}`;
 }
+/** The progress line of the recipient check: "Question 1 of 3". */
+export function verificationProgress(current: number): string {
+  const v = COPY.verification;
+  return `${v.progress} ${current} ${v.of} ${v.questions.length}`;
+}
+/**
+ * How long ago something happened, from whole hours: "less than 1 hour ago" for 0,
+ * "2 hours ago" under 48 hours, and whole days rounded down from 48 hours, such as
+ * "2 days ago". A negative or fractional number is read as the whole hours below it,
+ * and never as less than 0.
+ */
+export function agoText(hours: number): string {
+  const b = COPY.beneficiary;
+  const whole = Math.max(0, Math.floor(hours));
+  if (whole < 1) return `${b.lessThanHour} ${b.ago}`;
+  if (whole < 48) return `${wholeText(whole)} ${whole === 1 ? b.hour : b.hours} ${b.ago}`;
+  const days = Math.floor(whole / 24);
+  return `${wholeText(days)} ${days === 1 ? b.day : b.days} ${b.ago}`;
+}
+/** The sentence for ADDED_RECENTLY: "Added 2 hours ago", or "Added less than 1 hour ago". */
+export function addedText(hours: number): string {
+  return `${COPY.beneficiary.added} ${agoText(hours)}`;
+}
 /**
  * A few outputs of the text builders this feature added. `ALL_COPY` holds them,
  * so the calm-copy checks cover text that is built and not only text that is
@@ -267,6 +377,18 @@ export const NEW_COPY_HELPER_SAMPLES: readonly string[] = [
   totalText(90),
   totalText(1),
   totalText(0),
+  agoText(0),
+  agoText(1),
+  agoText(2),
+  agoText(47),
+  agoText(48),
+  agoText(72),
+  agoText(500),
+  addedText(0),
+  addedText(2),
+  verificationProgress(1),
+  verificationProgress(2),
+  verificationProgress(3),
 ];
 function collect(value: unknown, out: string[]): void {
   if (typeof value === "string") {

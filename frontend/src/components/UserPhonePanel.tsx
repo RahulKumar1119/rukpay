@@ -4,8 +4,10 @@ import { useState } from "react";
 import { COPY } from "../lib/copy";
 import { formatRupees } from "../lib/format";
 import { deriveUserScreen, type UserScreen } from "../lib/screens";
+import { useBeneficiaries } from "../lib/useBeneficiaries";
 import type { ScenarioFormApi } from "../lib/useScenarioForm";
 import type { Simulator } from "../lib/useSimulator";
+import { BeneficiaryManager } from "./BeneficiaryManager";
 import { CoolingOffVaultCard } from "./CoolingOffVaultCard";
 import { EvidenceCard } from "./EvidenceCard";
 import { ExplanationCard } from "./ExplanationCard";
@@ -41,6 +43,7 @@ export function UserPhonePanel({ sim, form }: { sim: Simulator; form: ScenarioFo
   const { state } = sim;
   const { vault, preset } = state;
   const run = useGuard();
+  const beneficiaries = useBeneficiaries();
 
   // "Continue payment" has no request. It only moves this screen on to the
   // payment-sent confirmation, for the vault it was pressed on.
@@ -54,6 +57,8 @@ export function UserPhonePanel({ sim, form }: { sim: Simulator; form: ScenarioFo
   const payeeMasked = vault?.metadata.beneficiary_masked ?? vault?.metadata.upi_masked ?? preset?.payeeMasked ?? "";
   const showPayment = preset !== null && screen !== "PROMPT";
   const onCustomScreen = state.phoneScreen === "custom";
+  const onSavedScreen = state.phoneScreen === "saved";
+  const onPayScreen = !onCustomScreen && !onSavedScreen;
   // Link and clipboard notices belong to the guardian phone and the evidence card.
   const notice = state.notice?.kind === "BAD_REQUEST" || state.notice?.kind === "ALREADY_ACTED" ? state.notice : null;
 
@@ -66,13 +71,14 @@ export function UserPhonePanel({ sim, form }: { sim: Simulator; form: ScenarioFo
           sim.showScreen(next);
         }}
       />
+      {onSavedScreen && <BeneficiaryManager api={beneficiaries} />}
       {onCustomScreen && (
         <>
           {state.unreachable && <UnreachableNotice onRetry={sim.retry} />}
           <ScenarioBuilder sim={sim} form={form} />
         </>
       )}
-      {!onCustomScreen && showPayment && (
+      {onPayScreen && showPayment && (
         <div className="flex flex-col gap-1 rounded-2xl bg-slate-100 p-4">
           <p className="text-base">{COPY.userPanel.payingLabel}</p>
           <p className="text-xl font-bold">{preset.payeeLabel}</p>
@@ -83,7 +89,7 @@ export function UserPhonePanel({ sim, form }: { sim: Simulator; form: ScenarioFo
         </div>
       )}
 
-      {!onCustomScreen && (
+      {onPayScreen && (
         <>
           <StatusLine icon={STATUS_ICON[screen]} text={COPY.userPanel.status[screen]} />
           {vault && screen !== "PROMPT" && vault.reason !== "" && <p className="text-lg">{vault.reason}</p>}
