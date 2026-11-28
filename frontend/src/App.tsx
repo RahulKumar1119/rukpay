@@ -2,6 +2,7 @@ import { GuardianPhonePanel } from "./components/GuardianPhonePanel";
 import { PresetBar } from "./components/PresetBar";
 import { UserPhonePanel } from "./components/UserPhonePanel";
 import { COPY } from "./lib/copy";
+import { useScenarioForm } from "./lib/useScenarioForm";
 import { useSimulator } from "./lib/useSimulator";
 
 /**
@@ -12,6 +13,7 @@ import { useSimulator } from "./lib/useSimulator";
  */
 export default function App() {
   const sim = useSimulator();
+  const form = useScenarioForm();
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-6 px-4 py-6 lg:px-8">
@@ -20,10 +22,13 @@ export default function App() {
         <p className="text-lg text-slate-surface">{COPY.app.tagline}</p>
       </header>
 
-      <PresetBar busy={sim.state.busy} onSelect={(preset) => void sim.startPreset(preset)} />
+      <PresetBar busy={sim.state.busy} onSelect={(preset) => {
+          form.clearMessages();
+          void sim.startPreset(preset);
+        }} />
 
       <div className="flex flex-col items-center gap-6 lg:flex-row lg:items-start lg:justify-center">
-        <UserPhonePanel sim={sim} />
+        <UserPhonePanel sim={sim} form={form} />
         <GuardianPhonePanel sim={sim} />
       </div>
     </main>
