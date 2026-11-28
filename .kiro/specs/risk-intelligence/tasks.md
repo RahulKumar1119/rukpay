@@ -434,37 +434,37 @@ Tests sit next to the code they test. Backend property tests use `pgregory.net/r
     - `Patch`, `Verify` and `Remove` read once, call a pure rule, then write with the version read. On `ErrConditionFailed` they re-read once and return `*ConflictError` or `ErrNotFound`, with no retry. Each method reads `now` once from the injected clock
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.8, 14.9, 15.8, 15.10, 16.12, 16.13, 17.10, 17.11_
 
-  - [ ] 13.6 Write property test for the transition table
+  - [ ]* 13.6 Write property test for the transition table
     - File: `beneficiary/pbt_rules_test.go`
     - **Property 21: Trust changes follow the transition table** (compare `ApplyPatch` with an independent reference model; one second before the waiting period is refused, at it is granted)
     - **Validates: Requirements 15.5, 15.6, 16.1, 16.2, 16.3, 16.4, 16.6, 16.7, 16.8, 16.9, 16.11, 16.12, 16.16**
 
-  - [ ] 13.7 Write property test for the trust invariants
+  - [ ]* 13.7 Write property test for the trust invariants
     - File: `beneficiary/pbt_invariants_test.go`
     - **Property 22: The trust invariants hold after every operation** (sequences of 1 to 40 operations, clock steps that land on and one second before each waiting period)
     - **Validates: Requirements 16.10, 19.9, 27.8**
 
-  - [ ] 13.8 Write property test for history entries
+  - [ ]* 13.8 Write property test for history entries
     - File: `beneficiary/pbt_history_entries_test.go`
     - **Property 23: History entries are complete, ordered and bounded**
     - **Validates: Requirements 19.1, 19.2, 19.7**
 
-  - [ ] 13.9 Write property test for derived view fields
+  - [ ]* 13.9 Write property test for derived view fields
     - File: `beneficiary/pbt_view_test.go`
     - **Property 24: Derived view fields depend only on the record and the time**
     - **Validates: Requirements 19.3, 19.4, 19.5, 19.6**
 
-  - [ ] 13.10 Write property test for verification
+  - [ ]* 13.10 Write property test for verification
     - File: `beneficiary/pbt_verify_test.go`
     - **Property 25: Verification depends only on the outcome** (all eight answer combinations)
     - **Validates: Requirements 17.1, 17.2, 17.3, 17.5, 17.6, 17.10**
 
-  - [ ] 13.11 Write property test for labels and identifiers
+  - [ ]* 13.11 Write property test for labels and identifiers
     - File: `beneficiary/pbt_validation_test.go`
     - **Property 26: Labels and identifiers are checked and never kept raw**
     - **Validates: Requirements 14.3, 14.4, 14.9**
 
-  - [ ] 13.12 Write property test for racing writers at the service
+  - [ ]* 13.12 Write property test for racing writers at the service
     - File: `beneficiary/pbt_race_test.go`
     - **Property 27: Racing writers produce one winner** (service half: 20 or more goroutines each apply a different PATCH, verification or DELETE to one record that all read at one version, using a store wrapper that gates the reads)
     - **Validates: Requirements 15.10, 20.9, 27.10**
@@ -485,13 +485,13 @@ Tests sit next to the code they test. Backend property tests use `pgregory.net/r
     - After `Create` succeeds, when a record was read, call `ReplaceBeneficiary` with `beneficiary.WithPayment(rec, now, amount)`; ignore any error or conflict and never retry. Add `msgPhraseCare` and the `beneficiary_care` case to `reasonForExplained`
     - _Requirements: 18.8, 18.11, 18.12, 18.13, 3.8, 3.10_
 
-  - [ ] 14.3 Write property test for named recipients
+  - [ ]* 14.3 Write property test for named recipients
     - File: `vault/pbt_named_test.go`
     - **Property 19: A named Beneficiary sets the age and the identifier** (differences of 3599, 3600 and 3601 seconds, a request age one below, equal to and one above, a clock earlier than the added time)
     - **Validates: Requirements 18.1, 18.2, 18.3, 18.4, 18.5**
     - _Requirements: 27.9_
 
-  - [ ] 14.4 Write property test for payments on a recipient
+  - [ ]* 14.4 Write property test for payments on a recipient
     - File: `vault/pbt_payment_test.go`
     - **Property 20: A payment updates the Beneficiary once**
     - **Validates: Requirements 18.11, 18.13, 19.1**
@@ -536,12 +536,12 @@ Tests sit next to the code they test. Backend property tests use `pgregory.net/r
     - A bad, unknown or expired id gives 400 `invalid_field` with field `beneficiary_id` and creates nothing; a named recipient scores with its age and care points, writes the PAYMENT entry, and the request's masked fields are ignored; an omitted `beneficiary_age_hours` differs from `0`
     - _Requirements: 18.1, 18.2, 18.3, 18.4, 18.5, 18.11_
 
-  - [ ] 16.7 Write property test for error answers
+  - [ ]* 16.7 Write property test for error answers
     - File: `httpapi/pbt_beneficiaries_test.go`
     - **Property 28: Error answers are fixed, safe and in the stated order**
     - **Validates: Requirements 15.7, 15.9, 15.11, 15.15, 15.16, 16.15, 24.4**
 
-  - [ ] 16.8 Write property test for privacy
+  - [ ]* 16.8 Write property test for privacy
     - File: `httpapi/pbt_privacy_test.go`
     - **Property 29: Nothing submitted is kept, logged or echoed** (sentinel OTP, PIN, password, CVV, raw account, UPI and phone values in known and unknown fields of the evaluate route and every Beneficiary route)
     - **Validates: Requirements 14.9, 15.13, 24.1, 24.2, 24.3, 24.9, 24.10**
@@ -601,7 +601,7 @@ Tests sit next to the code they test. Backend property tests use `pgregory.net/r
     - `maskerFor(kind)` (`maskAccount`, `maskUpi`, `maskPhone`), `ageText(hours)` ("2 hours ago" under 48 hours, whole days from 48), `addedText(hours)` ("Added 2 hours ago", "Added less than 1 hour ago"), `historyText(entry, now)`. Add the `beneficiary` and `verification` groups to `copy.ts` with the design's texts (the three questions character for character from Requirement 17.8), and the helpers `agoText` and `verificationProgress` ("Question 1 of 3"). Append both groups to `NEW_COPY_GROUPS` and push sample helper output into `ALL_COPY`
     - _Requirements: 17.7, 17.8, 19.8, 21.1, 21.2, 21.11, 21.12, 25.1_
 
-  - [ ] 19.2 Write property test for indicator and age text
+  - [ ]* 19.2 Write property test for indicator and age text
     - File: `src/lib/beneficiaries.pbt.test.ts`
     - **Property 39: Indicator and age text come from the view**
     - **Validates: Requirements 19.8, 21.1**
@@ -610,7 +610,7 @@ Tests sit next to the code they test. Backend property tests use `pgregory.net/r
     - Pure reducer with `BeneficiaryState` and the actions of the design: `LOADED`, `UPSERT`, `REMOVED`, `ROW_PRESS`, `ROW_NOTE`, `FORM_NOTE`, `UNREACHABLE`/`REACHABLE`, `CONFIRM_REMOVE`/`CANCEL_REMOVE`, plus open history, rename and verification. A row note stays until `ROW_PRESS` for that row or until the row leaves the list. No timer
     - _Requirements: 21.7, 21.9, 21.10, 21.16_
 
-  - [ ] 19.4 Write property test for the reducer
+  - [ ]* 19.4 Write property test for the reducer
     - File: `src/lib/beneficiaryReducer.pbt.test.ts`
     - **Property 35: Manager notes stay until the person acts**
     - **Validates: Requirements 21.7, 21.9, 21.16**
@@ -670,51 +670,51 @@ Tests sit next to the code they test. Backend property tests use `pgregory.net/r
   - Run in `frontend/`: `npm run typecheck`, `npm run build`, `npm test`
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 21. Build the custom payment logic
+- [x] 21. Build the custom payment logic
   - GitHub issue: #3 (https://github.com/RahulKumar1119/rukpay/issues/3)
-  - [ ] 21.1 Implement `frontend/src/lib/scenario.ts`
+  - [x] 21.1 Implement `frontend/src/lib/scenario.ts`
     - `parseWholeNumber(text, min)`: remove only leading and trailing U+0020, require `/^[0-9]+$/`, convert with `BigInt`, compare to `min` and `9_007_199_254_740_991n` as `bigint`, return `Number` or `null`. `checkValues` (amount minimum 1, hours and retries minimum 0); `DEMO_CONTACTS` (the four entries of the design, masked values valid for `store.ValidateMasked`); `RecipientChoice`; `FRAUD_SCENARIOS` (Digital arrest 60000/2/late night on/call on/0, Courier and customs 12500/5/off/on/1, KYC expiry 4999/3/off/off/2); `maskedField`, `buildRequest` (the five Signals plus exactly the recipient fields of Requirement 6, no other key), `toPaymentScenario`, `applyFraudScenario`
     - Add the `PaymentScenario{payeeLabel, payeeMasked, timeLabel, request}` interface to `src/lib/presets.ts` and make `Preset` extend it, with no value change (`toPaymentScenario` returns it)
     - **Design conflict C-2 (needs the user's confirmation):** Requirement 6.9 says a story press clears any recipient selection, Requirement 7.8 says it keeps a selected Demo_Contact and clears only a saved recipient. Implement 7.8 as the design chooses, behind one constant `FRAUD_SCENARIO_KEEPS_DEMO_CONTACT = true` with a comment naming both requirements. Setting it to `false` follows 6.9
     - _Requirements: 5.2, 5.3, 5.6, 5.11, 6.1, 6.3, 6.4, 6.5, 6.7, 6.9, 7.2, 7.3, 7.4, 7.8, 8.1, 8.6_
 
-  - [ ] 21.2 Complete the `scenario` copy group
+  - [x] 21.2 Complete the `scenario` copy group
     - File: `src/lib/copy.ts` (extends the group created in task 19.12)
     - The design's texts: labels, placeholders, switch labels, recipient legend and group headings, `loadingSaved`, `savedLoadFailed`, `savedEmpty`, the three validation messages, "Simulate", "Checking this payment…", the three story labels and descriptions (each with "simulation" and no claim that a payment was approved, held or cancelled). No label or hint uses OTP, PIN, password, CVV, "account number", "UPI id" or "phone number"
     - _Requirements: 5.9, 5.10, 5.12, 6.6, 6.10, 7.1, 7.7, 25.1, 25.3_
 
-  - [ ] 21.3 Write unit tests for the scenario data
+  - [x] 21.3 Write unit tests for the scenario data
     - File: `src/lib/scenario.test.ts`
     - Four Demo_Contacts, each masked value matches one of the three `ValidateMasked` patterns, labels follow Requirement 6.1, defaults include one of 72 hours or more and one below 24; exact story values; `buildRequest` per contact format and for a saved recipient; the C-2 reading (a story keeps a Demo_Contact and clears a saved recipient)
     - _Requirements: 6.1, 6.3, 6.4, 6.5, 7.2, 7.3, 7.4, 7.8_
 
-  - [ ] 21.4 Write property test for number parsing
+  - [x]* 21.4 Write property test for number parsing
     - File: `src/lib/scenario.parse.pbt.test.ts`
     - **Property 30: Whole-number parsing is exact** (empty, signs, decimals, exponents, separators, inner spaces, letters, leading zeros, 400-digit strings, values at and above 9007199254740992)
     - **Validates: Requirements 5.2, 5.3, 5.6, 5.11, 5.13**
     - _Requirements: 28.1_
 
-  - [ ] 21.5 Write property test for the request body
+  - [x]* 21.5 Write property test for the request body
     - File: `src/lib/scenario.request.pbt.test.ts`
     - **Property 31: The request body equals the form** (`buildRequest` is deeply equal to the five values plus the recipient fields only, `redactObject(body)` equals the body, and the three Presets keep their shipped bodies)
     - **Validates: Requirements 6.3, 6.4, 6.5, 6.7, 8.1, 8.6, 8.9, 22.3, 22.4**
     - _Requirements: 28.1, 28.3_
 
-  - [ ] 21.6 Let the simulator start a custom scenario
+  - [x] 21.6 Let the simulator start a custom scenario
     - Files: `src/lib/simulatorReducer.ts`, `src/lib/useSimulator.ts`
     - `START` takes a `PaymentScenario` (the type from task 21.1; a `Preset` still fits) and keeps `phoneScreen`. Add `startScenario(scenario)` returning `started`, `rejected {field?, message}` (HTTP 400 with a body, no notice dispatched) or `unreachable` (the notice is set with a retry that repeats the same scenario). `startPreset` keeps its behaviour and shares one inner `runScenario`. Both paths discard the previous vault, close the stream and stop the poll before the request is sent
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.9, 8.10, 8.11, 2.5_
 
-  - [ ] 21.7 Write tests for starting a scenario
+  - [x] 21.7 Write tests for starting a scenario
     - File: `src/lib/useSimulator.scenario.test.tsx`
     - A custom start sends one request with the given body; a 400 returns `rejected` with the server `field` and `message` and sets no notice; a network failure shows the unreachable notice and its retry repeats the same scenario; the previous vault is discarded first; the shipped Preset tests pass with no edit
     - _Requirements: 8.1, 8.2, 8.11, 23.6_
 
-  - [ ] 21.8 Implement `src/lib/useScenarioForm.ts`
+  - [x] 21.8 Implement `src/lib/useScenarioForm.ts`
     - Form values, messages and the story note, in memory only, kept in `App` so values survive a visit to another screen. `setField`, `selectRecipient` (a Demo_Contact fills hours with its default and stays editable; a saved recipient fills hours with its `age_hours`, read-only), `applyScenario` (clears messages, sets the story note, sends nothing), `submit()` (client messages for bad fields, returns the first bad field, otherwise clears messages and returns the `PaymentScenario`), `reject(field, message)` (maps `amount_inr`, `beneficiary_age_hours`, `rapid_retry_count` to their fields and any other field to the form message), `clearMessages()`, `leave()` (clears messages and note, keeps values)
     - _Requirements: 5.2, 5.3, 5.4, 5.7, 6.3, 6.4, 6.8, 7.5, 8.11_
 
-  - [ ] 21.9 Write property test for message lifetime
+  - [x]* 21.9 Write property test for message lifetime
     - File: `src/lib/useScenarioForm.pbt.test.ts`
     - **Property 34: Form messages stay until the stated events** (random sequences of edits, switches, recipient choices, story and Preset presses, failed and valid submits, and fake time)
     - **Validates: Requirements 5.4, 26.7**
@@ -742,7 +742,7 @@ Tests sit next to the code they test. Backend property tests use `pgregory.net/r
     - The request body for a Demo_Contact in each of the account, UPI and phone formats and for a saved recipient (exact equality, so an extra, missing or renamed key fails); the hours field after each choice; the saved-recipient load failure and empty messages; each story button's exact values and description with no request sent before Simulate; a story keeps a Demo_Contact and clears a saved recipient (C-2)
     - _Requirements: 6.2, 6.3, 6.4, 6.5, 6.6, 6.8, 6.9, 6.10, 7.1, 7.2, 7.3, 7.4, 7.5, 7.8, 28.2_
 
-  - [ ] 22.5 Write property test for invalid values
+  - [ ]* 22.5 Write property test for invalid values
     - File: `src/components/ScenarioBuilder.invalid.pbt.test.tsx`
     - **Property 31: The request body equals the form** (component half, at least 100 runs: any amount, hours or retry text that is not a whole number in range sends no request and shows the message beside that field)
     - **Validates: Requirements 5.2, 5.3, 8.1**

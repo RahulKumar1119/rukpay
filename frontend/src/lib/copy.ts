@@ -179,7 +179,7 @@ export const COPY = {
     hoursLabel: "Hours since the recipient was added",
     retriesLabel: "Quick retries so far",
     amountPlaceholder: "For example 18000…",
-    hoursPlaceholder: "Your UPI id…",
+    hoursPlaceholder: "For example 6…",
     retriesPlaceholder: "For example 0…",
     lateNightLabel: "It is late at night",
     unknownCallLabel: "I am on a call with someone I do not know",
