@@ -767,16 +767,18 @@ Tests sit next to the code they test. Backend property tests use `pgregory.net/r
   - Run in `frontend/`: `npm run typecheck`, `npm run build`, `npm test`
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 24. Add the repo-wide import test and the README
+- [x] 24. Add the repo-wide import test and the README
   - GitHub issues: #2 (https://github.com/RahulKumar1119/rukpay/issues/2), #3 (https://github.com/RahulKumar1119/rukpay/issues/3), #4 (https://github.com/RahulKumar1119/rukpay/issues/4) and #5 (https://github.com/RahulKumar1119/rukpay/issues/5)
-  - [ ] 24.1 Write the repo-wide import test
+  - [x] 24.1 Write the repo-wide import test
     - File: `backend/internal/repocheck/imports_test.go` (a package that holds only this test)
     - No Go file under `backend`, test files included, imports a path containing `sqlite` in any letter case, and neither `go.mod` nor `go.sum` mentions `sqlite`. Cover every package directory under `backend` (so every new package) and fail when a directory yields no Go file. Add a blank import of `pgregory.net/rapid` so the package accepts the `-rapid.checks=1000` flag that the checkpoints pass to `go test ./...`
+    - **Done, with these choices:** the walk covers every directory under `backend` that has no subdirectory of its own, so `internal` and `cmd` (which hold only packages) are not asked for a Go file, and `testdata`, hidden and `vendor` folders are skipped. A build-tagged file such as `tools.go` is read too. The package also tests the check itself on temporary trees (each banned path in a file and in a test file, a clean tree, an empty directory, and `go.mod` in any letter case)
     - _Requirements: 24.7, 27.12_
 
-  - [ ] 24.2 Update `README.md` for the new features
+  - [x] 24.2 Update `README.md` for the new features
     - Add a "Risk intelligence" section. Its first sentence says RukPay simulates payment decisions and makes, holds or cancels no real payment, and every later sentence about a score, an approval, a hold or a cancellation uses a word that starts with "simulat". Cover the explanation field, the behavioural signals and their caps, saved recipients and the trust rules, the custom payment screen and the three stories, the new routes and `PATCH`/`DELETE` CORS methods, the `explanation` attribute and the `HIST#` and `BENE#` items of the table, and the new tests
     - Add a short deployment note: the function's IAM policy must allow `dynamodb:Query` and `dynamodb:DeleteItem` as well as `PutItem` and `GetItem`; the repository has no SAM template yet. Record that the demo payer and the recipient list are shared by every visitor of one deployment until roadmap issue #6
+    - **Done, with these choices:** the existing section "Explanations and behaviour" became "Risk intelligence", so its first sentence is the simulation sentence. The README now says that phase 1 is built (#2 to #5), but that the custom payment screen and the saved recipients screen have not been walked through in a real browser, and that the stores are tested against the in-process fake only. A scan of the section found no sentence about a score, an approval, a hold or a cancellation without a "simulat" word
     - _Requirements: 25.7, 14.1, 12.1, 13.3, 20.2_
 
 - [ ] 25. Run the whole verification
