@@ -21,6 +21,15 @@ type EvaluateRequest struct {
 	BeneficiaryMasked  string `json:"beneficiary_masked,omitempty"`
 	UPIMasked          string `json:"upi_masked,omitempty"`
 	PhoneMasked        string `json:"phone_masked,omitempty"`
+	// BeneficiaryID names a saved recipient. It is nil when the key is absent or
+	// null, and a pointer so that an empty string stays a distinct, invalid
+	// value (Requirement 18.5).
+	BeneficiaryID *string `json:"beneficiary_id,omitempty"`
+	// BeneficiaryAgeOmitted is set by the router when the body had no
+	// beneficiary_age_hours key or it was null, so that an omitted age and an
+	// age of 0 can be told apart. It is not part of the JSON. The type stays
+	// comparable.
+	BeneficiaryAgeOmitted bool `json:"-"`
 }
 
 // Metadata holds the masked identifiers and the amount of a vault. It is the

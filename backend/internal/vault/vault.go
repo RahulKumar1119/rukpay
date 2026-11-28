@@ -58,6 +58,10 @@ type Service struct {
 	// built with New alone scores and writes exactly as it did before history
 	// existed.
 	history store.HistoryStore
+	// beneficiaries holds the saved recipients. A nil store means the feature is
+	// off: a request that names a beneficiary_id is answered as if the id were
+	// not stored, and no payment is recorded on a recipient.
+	beneficiaries store.BeneficiaryStore
 }
 
 // New returns a Service over s. A nil clock means time.Now. A nil issuer leaves
@@ -97,6 +101,15 @@ func (s *Service) SetEvidenceBuilder(b EvidenceBuilder) {
 // once, before the service handles requests.
 func (s *Service) SetHistory(h store.HistoryStore) {
 	s.history = h
+}
+
+// SetBeneficiaries sets the store that holds the saved recipients of the Demo_Payer.
+// With it, a payment may name a recipient by beneficiary_id: Evaluate then takes
+// the identifier and the age from the stored recipient, adds care points for it
+// and records the payment on it (Requirement 18). A nil store turns the feature
+// off. Call it once, before the service handles requests.
+func (s *Service) SetBeneficiaries(b store.BeneficiaryStore) {
+	s.beneficiaries = b
 }
 
 // defaultEvidence is the summary used until guardian supplies its own. It holds

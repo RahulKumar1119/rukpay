@@ -2,11 +2,19 @@ package vault
 
 import (
 	"context"
+	"errors"
 	"time"
 
+	"github.com/RahulKumar1119/rukpay/backend/internal/beneficiary"
 	"github.com/RahulKumar1119/rukpay/backend/internal/risk"
 	"github.com/RahulKumar1119/rukpay/backend/internal/store"
 )
+
+// ErrInvalidBeneficiary is returned by Evaluate when a request names a
+// beneficiary_id that is not 32 lower-case hexadecimal characters, is not stored
+// or has expired, or when no beneficiary store is set. One error covers every
+// cause, so the answer says nothing about which one it was (Requirement 18.5).
+var ErrInvalidBeneficiary = errors.New("invalid beneficiary")
 
 // Evaluate scores a payment, creates its vault, records the payment in the
 // payer's history and returns the first View (Requirement 1.1). The score, the
@@ -61,12 +69,17 @@ func (s *Service) Evaluate(ctx context.Context, req EvaluateRequest) (View, erro
 	// One reading of the clock serves the snapshot window, the score, the record
 	// and the History_Event (Requirement 12.1).
 	now := s.nowUnix()
-	ref := beneficiaryRef(req)
+	rcp, err := s.resolveRecipient(ctx, req, now)
+	if err != nil {
+		return View{}, err
+	}
+	rec = rcp.applyTo(rec)
 	a, err := risk.Assess(risk.Input{
-		Signals:        req.Signals,
+		Signals:        rcp.signals,
 		Now:            now,
 		History:        s.snapshot(ctx, now),
-		BeneficiaryRef: ref,
+		BeneficiaryRef: rcp.ref,
+		Recipient:      rcp.care,
 	})
 	if err != nil {
 		return View{}, err
@@ -79,7 +92,7 @@ func (s *Service) Evaluate(ctx context.Context, req EvaluateRequest) (View, erro
 	rec.CreatedAt = time.Unix(now, 0).UTC()
 	rec.Version = 1
 	rec.Settled = a.State == store.StateInstantPass
-	rec.Reason = reasonForExplained(a.State, req.Signals, a.Explanation)
+	rec.Reason = reasonForExplained(a.State, rcp.signals, a.Explanation)
 	rec.Explanation = a.Explanation
 	rec.ExpiresAt = time.Unix(now+ttlMargin, 0).UTC()
 	if a.State == store.StateLocked15M {
@@ -91,8 +104,102 @@ func (s *Service) Evaluate(ctx context.Context, req EvaluateRequest) (View, erro
 	if err := s.store.Create(ctx, rec); err != nil {
 		return View{}, err
 	}
-	s.recordHistory(ctx, now, req.AmountINR, ref)
+	s.recordHistory(ctx, now, req.AmountINR, rcp.ref)
+	s.recordPayment(ctx, now, req.AmountINR, rcp.named)
 	return s.view(rec, now), nil
+}
+
+// recipient is what Evaluate learns about who a payment is for: the signals to
+// score (the age may differ from the request's), the Beneficiary_Ref, the care
+// facts when a saved recipient was read, and that record itself.
+type recipient struct {
+	signals risk.Signals
+	ref     string
+	care    *risk.Recipient
+	// named is the saved recipient that was read, or nil. A payment is recorded on
+	// it after the vault is created.
+	named *store.BeneficiaryRecord
+}
+
+// resolveRecipient decides who the payment is for (Requirement 18).
+//
+//   - No beneficiary_id: nothing is read. The request's age and masked
+//     identifiers count as they did before saved recipients existed, so an
+//     omitted age is 0 (18.3, 12.5).
+//   - A beneficiary_id of the wrong shape, one that is not stored or has expired,
+//     or no beneficiary store at all: ErrInvalidBeneficiary, before anything is
+//     created or recorded (18.5).
+//   - A stored recipient: its masked identifier is the Beneficiary_Ref and the
+//     request's own masked identifiers are ignored (18.4). Its age is the whole
+//     hours since it was added, never below 0, or the smaller of that and the
+//     request's age when one was sent (18.1, 18.2).
+//   - A read that fails for any other reason: the request values count and there
+//     are no care points, as if no id had been named (18.10).
+func (s *Service) resolveRecipient(ctx context.Context, req EvaluateRequest, now int64) (recipient, error) {
+	plain := recipient{signals: req.Signals, ref: beneficiaryRef(req)}
+	if req.BeneficiaryID == nil {
+		return plain, nil
+	}
+	id := *req.BeneficiaryID
+	if s.beneficiaries == nil || !beneficiary.ValidID(id) {
+		return recipient{}, ErrInvalidBeneficiary
+	}
+	rec, err := s.beneficiaries.GetBeneficiary(ctx, store.PayerKey, id)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return recipient{}, ErrInvalidBeneficiary
+	case err != nil:
+		return plain, nil
+	}
+	signals := req.Signals
+	age := beneficiary.AgeHours(rec, now)
+	if req.BeneficiaryAgeOmitted || age < signals.BeneficiaryAgeHrs {
+		signals.BeneficiaryAgeHrs = age
+	}
+	return recipient{
+		signals: signals,
+		ref:     rec.IdentifierMasked,
+		care: &risk.Recipient{
+			Protection: rec.Protection,
+			Verified:   rec.VerifiedAt != nil,
+			Pressure:   rec.PressureFlag,
+		},
+		named: &rec,
+	}, nil
+}
+
+// applyTo returns rec with the recipient identifier of a named saved recipient
+// in the field that matches its format, and the other three recipient fields
+// empty. For a payment that names none, rec is returned as it is. The payer's own
+// account always stays as the request sent it.
+func (r recipient) applyTo(rec store.VaultRecord) store.VaultRecord {
+	if r.named == nil {
+		return rec
+	}
+	rec.BeneficiaryMasked, rec.UPIMasked, rec.PhoneMasked = "", "", ""
+	switch store.MaskedFormat(r.named.IdentifierMasked) {
+	case store.MaskUPI:
+		rec.UPIMasked = r.named.IdentifierMasked
+	case store.MaskPhone:
+		rec.PhoneMasked = r.named.IdentifierMasked
+	default:
+		rec.BeneficiaryMasked = r.named.IdentifierMasked
+	}
+	return rec
+}
+
+// recordPayment adds the payment to the saved recipient that it named: one more
+// payment, the amount of the first one, and a PAYMENT history entry. It runs after
+// the vault is stored and is best effort. A store error, a version conflict or a
+// recipient that was removed or expired since it was read is ignored, with no
+// retry, so the caller sees the same result as after a successful write
+// (Requirement 18.12).
+func (s *Service) recordPayment(ctx context.Context, now, amountINR int64, named *store.BeneficiaryRecord) {
+	if named == nil || s.beneficiaries == nil {
+		return
+	}
+	next := beneficiary.WithPayment(*named, now, amountINR)
+	_ = s.beneficiaries.ReplaceBeneficiary(ctx, store.PayerKey, named.ID, named.Version, next) // best effort, see above
 }
 
 // beneficiaryRef returns the Beneficiary_Ref of a request: the first non-empty

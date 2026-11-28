@@ -69,6 +69,7 @@ const (
 	msgPhraseRepeat    = "repeated payments to the same recipient"
 	msgPhraseDeviation = "an amount well above your recent payments"
 	msgPhrasePattern   = "small payments followed by a large one"
+	msgPhraseCare      = "a recipient who needs extra care"
 )
 
 // Thresholds for the signal phrases. They follow the first tier that earns
@@ -164,6 +165,8 @@ func phraseFor(signal string) (string, bool) {
 		return msgPhraseRepeat, true
 	case signal == risk.SignalAmountDeviation:
 		return msgPhraseDeviation, true
+	case signal == risk.SignalBeneficiaryCare:
+		return msgPhraseCare, true
 	case strings.HasPrefix(signal, risk.SignalPatternPrefix):
 		return msgPhrasePattern, true
 	}
