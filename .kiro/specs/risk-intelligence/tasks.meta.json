@@ -137,6 +137,13 @@
         "chatSessionId": "sess_ec27bc1a-c2d3-4281-b3df-756cdeed502a",
         "timestamp": 1795843713799
       }
+    ],
+    "21. Build the custom payment logic": [
+      {
+        "executionId": "0256a025-d277-4968-a52d-578f16859535",
+        "chatSessionId": "sess_ec27bc1a-c2d3-4281-b3df-756cdeed502a",
+        "timestamp": 1795847892772
+      }
     ]
   }
 }

@@ -653,6 +653,7 @@ Tests sit next to the code they test. Backend property tests use `pgregory.net/r
     - Files: `src/components/PhoneNav.tsx`, `src/components/ScenarioBuilder.tsx` (shell only), `src/components/UserPhonePanel.tsx`, `src/lib/copy.ts`
     - `PhoneNav`: `<nav aria-label>` with three buttons in a `grid grid-cols-3 gap-3`, each `min-h-12 min-w-12`, text wraps at 16px, the selected one has `aria-current="page"`, a filled style, bold text and a `Check` icon. Selecting one calls `sim.showScreen` and changes nothing else
     - `UserPhonePanel` shows the nav above the screen: `pay` is the existing content, `saved` is `BeneficiaryManager`, `custom` is the `ScenarioBuilder` shell. The shell holds only its heading (`COPY.phoneNav.custom`), one intro sentence and `SimulationNotice`; group 22 completes it. Create the `scenario` copy group here with the `intro` string and append `scenario` to `NEW_COPY_GROUPS`; task 21.2 extends it. The reality-check modal still covers the whole phone
+    - **Note from task 21.2 (task 21 was built before this one):** the `scenario` group already exists in `src/lib/copy.ts`, with the `intro` string and every other string of the custom payment screen, and `scenario` is already in `NEW_COPY_GROUPS`. So this task only has to use `COPY.scenario.intro` in the shell. It must not create the group again or append `scenario` a second time
     - _Requirements: 21.12, 22.6, 22.7, 22.8, 22.10, 8.8_
 
   - [ ] 19.13 Write the navigation tests
