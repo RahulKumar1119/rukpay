@@ -185,6 +185,8 @@ func phraseOfSignal(signal string) (string, bool) {
 		return msgPhraseRepeat, true
 	case "amount_deviation":
 		return msgPhraseDeviation, true
+	case "beneficiary_care":
+		return msgPhraseCare, true
 	}
 	if strings.HasPrefix(signal, "pattern_") {
 		return msgPhrasePattern, true
@@ -203,7 +205,7 @@ func TestPhraseIsChosenBySignalIdAlone(t *testing.T) {
 
 	withPhrase := []string{
 		risk.SignalVelocity, risk.SignalDailyFrequency, risk.SignalRepeatAttempts,
-		risk.SignalAmountDeviation, risk.SignalPatternPrefix + "test_then_large", risk.SignalPatternPrefix + "another_one",
+		risk.SignalAmountDeviation, risk.SignalBeneficiaryCare, risk.SignalPatternPrefix + "test_then_large", risk.SignalPatternPrefix + "another_one",
 	}
 	for _, signal := range withPhrase {
 		got, ok := phraseFor(signal)

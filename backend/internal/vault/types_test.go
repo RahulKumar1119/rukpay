@@ -310,7 +310,8 @@ func TestRequestTypesDeclareOnlyKnownFields(t *testing.T) {
 		typ  reflect.Type
 		want []string
 	}{
-		{"EvaluateRequest", reflect.TypeOf(EvaluateRequest{}), concat(signalKeys, identifierKeys)},
+		// beneficiary_id is the one key that saved recipients add (Requirement 18).
+		{"EvaluateRequest", reflect.TypeOf(EvaluateRequest{}), concat(signalKeys, identifierKeys, []string{"beneficiary_id"})},
 		{"Metadata", reflect.TypeOf(Metadata{}), concat([]string{"amount_inr"}, identifierKeys)},
 	}
 	for _, tt := range tests {

@@ -19,11 +19,11 @@ import (
 func signalIDGen() *rapid.Generator[string] {
 	behavioural := []string{
 		risk.SignalVelocity, risk.SignalDailyFrequency, risk.SignalRepeatAttempts,
-		risk.SignalAmountDeviation, risk.SignalPatternPrefix + "test_then_large",
+		risk.SignalAmountDeviation, risk.SignalBeneficiaryCare, risk.SignalPatternPrefix + "test_then_large",
 	}
 	others := []string{
 		risk.SignalAmount, risk.SignalBeneficiaryAge, risk.SignalLateNight, risk.SignalUnknownCall,
-		risk.SignalRapidRetries, risk.SignalBehaviourCap, risk.SignalScoreCap, risk.SignalBeneficiaryCare,
+		risk.SignalRapidRetries, risk.SignalBehaviourCap, risk.SignalScoreCap,
 		"", "unknown", "Velocity", "pattern", "velocity_extra",
 	}
 	return rapid.OneOf(

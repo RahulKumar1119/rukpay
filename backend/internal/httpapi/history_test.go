@@ -528,7 +528,6 @@ func TestRejectedRequestsAndExtraFieldsLeaveNothingInTheHistory(t *testing.T) {
 	body["password"] = "hunter2-secret"
 	body["raw_account_number"] = "123456789012"
 	body["label"] = "Rahul's brother"
-	body["beneficiary_id"] = "not-read-yet"
 	if res := e.do(t, http.MethodPost, pathEvaluate, body); res.status != http.StatusOK {
 		t.Fatalf("evaluate = %d %s, want 200", res.status, res.body)
 	}
@@ -538,7 +537,7 @@ func TestRejectedRequestsAndExtraFieldsLeaveNothingInTheHistory(t *testing.T) {
 		t.Fatalf("the history holds %d events, want 1", len(events))
 	}
 	text := fmt.Sprintf("%+v", events)
-	for _, secret := range []string{"482913", "1357", "hunter2", "123456789012", "Rahul", "not-read-yet"} {
+	for _, secret := range []string{"482913", "1357", "hunter2", "123456789012", "Rahul"} {
 		if strings.Contains(text, secret) {
 			t.Errorf("the stored event %s holds %q", text, secret)
 		}
