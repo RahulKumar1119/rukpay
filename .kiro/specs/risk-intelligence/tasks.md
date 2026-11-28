@@ -475,29 +475,30 @@ Tests sit next to the code they test. Backend property tests use `pgregory.net/r
     - **Done, with these choices:** `errors.go` also holds `ValidationError{Field}` (for `label` or `identifier_masked`, `label` when both are at fault) and the sentinels `ErrDuplicate` and `ErrLimit`, so the router can map each to its code. `Refusal.Message()` returns the fixed text of its cause. `AddInput` is `{Label, IdentifierMasked, Pressure}`, and `PatchRequest.Pressure` is the already combined context flag. `Add` draws an id at most three times in all, and it appends one `ADDED` entry. The duplicate check comes before the limit check, so a duplicate on a full list is a duplicate. A PATCH that changes nothing still writes and raises the version. A not-found answer wraps `store.ErrNotFound`, and an id of the wrong shape never reaches the store. `Service.newID` can be replaced in a test to force a collision. The hex id check is `ValidID`, and `ValidLabel` is exported for the router tests
     - _Requirements: 14.5, 14.6, 14.7, 14.8, 14.10, 15.9, 15.10, 17.11_
 
-- [ ] 14. Let a payment name a saved recipient
+- [x] 14. Let a payment name a saved recipient
   - GitHub issue: #5 (https://github.com/RahulKumar1119/rukpay/issues/5)
-  - [ ] 14.1 Resolve the recipient in `backend/internal/vault/evaluate.go`
+  - [x] 14.1 Resolve the recipient in `backend/internal/vault/evaluate.go`
     - `EvaluateRequest` gains `BeneficiaryID *string` (`json:"beneficiary_id,omitempty"`) and `BeneficiaryAgeOmitted bool` (`json:"-"`); the struct stays comparable. Add `Service.SetBeneficiaries` and `ErrInvalidBeneficiary`
     - `resolveRecipient`: no id means nothing is read and the old rules apply. A wrongly shaped, unknown or expired id, or no beneficiary store, returns `ErrInvalidBeneficiary` before anything is created. A stored record gives the Beneficiary_Ref, ignores the request's three masked fields, stores its identifier in the matching Vault_Record field, and sets the age to `max(0, floor((now-added)/3600))` when no age was sent or to the smaller of the two when one was. A read error other than not found degrades to the request values with 0 care points. Pass the `Recipient` to `Assess`
     - _Requirements: 12.5, 12.11, 18.1, 18.2, 18.3, 18.4, 18.5, 18.10_
 
-  - [ ] 14.2 Record the payment on the beneficiary and add the care phrase
+  - [x] 14.2 Record the payment on the beneficiary and add the care phrase
     - After `Create` succeeds, when a record was read, call `ReplaceBeneficiary` with `beneficiary.WithPayment(rec, now, amount)`; ignore any error or conflict and never retry. Add `msgPhraseCare` and the `beneficiary_care` case to `reasonForExplained`
+    - **Done, with these choices:** `resolveRecipient`, `recipient.applyTo` and `recordPayment` are in `evaluate.go`, next to `Evaluate`. The recipient is resolved before the history snapshot is read, so a refused id reads and writes nothing else. The reason uses the scored age, so the signal phrase follows the age that counted. The payment write runs after the history event, in line, with no retry. `SetBeneficiaries` and `ErrInvalidBeneficiary` are exported as the task says, and the router must map `ErrInvalidBeneficiary` to HTTP 400 `invalid_field` with the field `beneficiary_id` (task 16): until then it answers 500. Two shipped tests changed: `vault/types_test.go` now lists `beneficiary_id` among the JSON fields of `EvaluateRequest`, and `httpapi/history_test.go` no longer sends `beneficiary_id` as an "unread" extra field, because the field is read now
     - _Requirements: 18.8, 18.11, 18.12, 18.13, 3.8, 3.10_
 
-  - [ ]* 14.3 Write property test for named recipients
+  - [x]* 14.3 Write property test for named recipients
     - File: `vault/pbt_named_test.go`
     - **Property 19: A named Beneficiary sets the age and the identifier** (differences of 3599, 3600 and 3601 seconds, a request age one below, equal to and one above, a clock earlier than the added time)
     - **Validates: Requirements 18.1, 18.2, 18.3, 18.4, 18.5**
     - _Requirements: 27.9_
 
-  - [ ]* 14.4 Write property test for payments on a recipient
+  - [x]* 14.4 Write property test for payments on a recipient
     - File: `vault/pbt_payment_test.go`
     - **Property 20: A payment updates the Beneficiary once**
     - **Validates: Requirements 18.11, 18.13, 19.1**
 
-  - [ ] 14.5 Extend the history, failure and phrase tests for recipients
+  - [x] 14.5 Extend the history, failure and phrase tests for recipients
     - Files: `vault/pbt_degrade_beneficiary_test.go`, `vault/pbt_phrases_test.go` (add `beneficiary_care` to the generator), `vault/pbt_history_test.go` (the ref of a named recipient is its record identifier)
     - **Property 17: Every failure path gives today's result** (a failed beneficiary read adds 0 care points and no PAYMENT; a failed, conflicting or expired PAYMENT write leaves the vault as it was)
     - **Validates: Requirements 12.11, 18.10, 18.12**
