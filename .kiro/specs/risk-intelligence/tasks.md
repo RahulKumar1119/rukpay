@@ -595,73 +595,74 @@ Tests sit next to the code they test. Backend property tests use `pgregory.net/r
     - **Validates: Requirements 8.5, 22.7, 22.10**
     - **Done.** The file holds the reducer properties (only `phoneScreen` changes, `EVALUATED` sets `pay`, `START` keeps it, no other action touches it, a model of any run of actions, and a spy check that no action reads or writes storage, a cookie, the address or the history) and five tests of `useSimulator` (`showScreen` changes only the screen and sends nothing, keeps its identity, leaves a vault alone, and the screen stays while a payment is checked and returns to `pay` on the answer). The states come from the shipped `anyState` with the screen set by a spread, so `reducerArbitraries.ts` is not edited
 
-- [ ] 19. Build the saved recipients screen
+- [x] 19. Build the saved recipients screen
   - GitHub issue: #5 (https://github.com/RahulKumar1119/rukpay/issues/5)
-  - [ ] 19.1 Implement `src/lib/beneficiaries.ts` and the `beneficiary` and `verification` copy
+  - [x] 19.1 Implement `src/lib/beneficiaries.ts` and the `beneficiary` and `verification` copy
     - `maskerFor(kind)` (`maskAccount`, `maskUpi`, `maskPhone`), `ageText(hours)` ("2 hours ago" under 48 hours, whole days from 48), `addedText(hours)` ("Added 2 hours ago", "Added less than 1 hour ago"), `historyText(entry, now)`. Add the `beneficiary` and `verification` groups to `copy.ts` with the design's texts (the three questions character for character from Requirement 17.8), and the helpers `agoText` and `verificationProgress` ("Question 1 of 3"). Append both groups to `NEW_COPY_GROUPS` and push sample helper output into `ALL_COPY`
     - _Requirements: 17.7, 17.8, 19.8, 21.1, 21.2, 21.11, 21.12, 25.1_
 
-  - [ ]* 19.2 Write property test for indicator and age text
+  - [x]* 19.2 Write property test for indicator and age text
     - File: `src/lib/beneficiaries.pbt.test.ts`
     - **Property 39: Indicator and age text come from the view**
     - **Validates: Requirements 19.8, 21.1**
 
-  - [ ] 19.3 Implement `src/lib/beneficiaryReducer.ts`
+  - [x] 19.3 Implement `src/lib/beneficiaryReducer.ts`
     - Pure reducer with `BeneficiaryState` and the actions of the design: `LOADED`, `UPSERT`, `REMOVED`, `ROW_PRESS`, `ROW_NOTE`, `FORM_NOTE`, `UNREACHABLE`/`REACHABLE`, `CONFIRM_REMOVE`/`CANCEL_REMOVE`, plus open history, rename and verification. A row note stays until `ROW_PRESS` for that row or until the row leaves the list. No timer
     - _Requirements: 21.7, 21.9, 21.10, 21.16_
 
-  - [ ]* 19.4 Write property test for the reducer
+  - [x]* 19.4 Write property test for the reducer
     - File: `src/lib/beneficiaryReducer.pbt.test.ts`
     - **Property 35: Manager notes stay until the person acts**
     - **Validates: Requirements 21.7, 21.9, 21.16**
 
-  - [ ] 19.5 Implement `src/lib/useBeneficiaries.ts`
+  - [x] 19.5 Implement `src/lib/useBeneficiaries.ts`
     - Binds the reducer to the six API calls: `load`, `add`, `patch`, `remove`, `history`, `verify`, `retry`. It keeps the last failed request as a closure (for an add, the body already masked), maps `not_ready`, `NOT_PASSED` and other `ApiError` values to row or form notes, `state_conflict` to `UPSERT` plus a note, and `NetworkError` to `UNREACHABLE`. It aborts in-flight calls on unmount and uses no clock, timer, console or storage
     - _Requirements: 21.1, 21.9, 21.13, 21.16_
 
-  - [ ] 19.6 Implement `useFocusTrap.ts` and `VerificationDialog.tsx`
+  - [x] 19.6 Implement `useFocusTrap.ts` and `VerificationDialog.tsx`
     - Files: `src/components/useFocusTrap.ts` (the same Tab loop as `RealityCheckModal`, as a hook; leave `RealityCheckModal.tsx` untouched), `src/components/VerificationDialog.tsx`
     - `role="dialog"`, `aria-modal="true"`, `aria-labelledby` the visible heading; "Question n of 3", the question at 20px, Yes and No buttons side by side with `gap-3`, a Back button that keeps answers and is disabled on question 1; focus moves to Yes on every new question including after Back; no timer. After the third answer send one request with `coercion`, `acquaintance`, `secrecy` as `YES` or `NO` (Yes is `YES` for every question). Show "Checking your answers…" while waiting; on a network failure keep the dialog open with the unreachable notice and the same answers
     - _Requirements: 17.7, 17.8, 17.9, 17.12, 26.1, 26.2, 26.5_
 
-  - [ ] 19.7 Write the verification dialog tests
+  - [x] 19.7 Write the verification dialog tests
     - File: `src/components/VerificationDialog.test.tsx`
     - Questions one at a time in order with the exact wording and progress line, Back keeps answers and is disabled on question 1, focus moves to Yes each time, focus trap, one request with the three answers after the third, `NOT_PASSED` message returned to the caller, network failure keeps the answers
     - _Requirements: 17.7, 17.8, 17.9, 17.12, 28.5_
 
-  - [ ] 19.8 Implement the manager shell and the add form in `BeneficiaryManager.tsx`
+  - [x] 19.8 Implement the manager shell and the add form in `BeneficiaryManager.tsx`
     - Heading, the shared-data note, the nickname prompt, `SimulationNotice`, and the list loaded with `useBeneficiaries`. Add form: kind choice (account, UPI, phone; account first), nickname field (`maxLength={40}`), one identifier field that is uncontrolled (a `ref`, no `value`, `autoComplete="off"`, `spellCheck={false}`), two labelled switches (both off at start; their state lives in the manager so Trust this recipient can reuse it), and Add. On Add read `ref.current.value` into a local const, clear the field first, mask it by kind, drop the local value; if the result is `[REDACTED]` show the calm message and send nothing, otherwise send `{label, identifier_masked, is_late_night, active_unknown_call}`. Show the pressure sentence beside a new recipient with the flag set
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 21.6, 21.7, 21.11, 21.12, 26.1, 26.2_
 
-  - [ ] 19.9 Implement the recipient rows and their actions
+  - [x] 19.9 Implement the recipient rows and their actions
     - In `BeneficiaryManager.tsx`: each row shows label, masked identifier, trust and care words, how long ago it was added and one sentence per indicator in server order. Seven buttons on every row in a `flex flex-wrap gap-3` container: Check this recipient (opens the dialog), Trust this recipient (PATCH `TRUSTED` with the add form's switches as the flags), Remove trust (`NEW`), Keep extra care (`EXTRA_CARE`), Rename (inline field, Save sends the label only, Cancel), Remove (a sentence, "Yes, remove" and Cancel; one `DELETE` only after the second tap), Show history (GET one, entries newest first as plain sentences with how long ago and, for a payment, the amount)
     - Notes (`not_ready`, `NOT_PASSED`, other errors) stay beside the row until one of its buttons is pressed. A `state_conflict` replaces the row with the View in the error. `UnreachableNotice` with a retry repeating the last failed request. The browser makes no trust decision
     - _Requirements: 21.1, 21.7, 21.8, 21.9, 21.10, 21.13, 21.14, 21.15, 21.16, 19.8_
 
-  - [ ] 19.10 Write the manager row and action tests
+  - [x] 19.10 Write the manager row and action tests
     - Files: `src/test/beneficiaryStubs.ts` (View fixtures for all six indicators), `src/components/BeneficiaryManager.rows.test.tsx`
     - The list from the server; all six indicator sentences in received order and none for an empty list; a `not_ready` message beside its row only, still there after 60 simulated seconds, gone after a button of that row is pressed; Remove sends nothing on the first tap and exactly one `DELETE` on the second; rename, history, trust and conflict flows; the unreachable notice and retry
     - _Requirements: 19.8, 21.1, 21.7, 21.8, 21.9, 21.10, 21.13, 21.14, 21.15, 21.16, 28.5_
 
-  - [ ] 19.11 Write the add-flow tests and the masking property
+  - [x] 19.11 Write the add-flow tests and the masking property
     - Files: `src/components/BeneficiaryManager.add.test.tsx`, `src/components/BeneficiaryManager.add.pbt.test.tsx`
     - Add in each of account, UPI and phone with a raw identifier held in a test constant: the body holds the mask output and the raw text appears in no body, page text, field value, `console` call or storage. `[REDACTED]` sends nothing and keeps kind, nickname and switches
     - **Property 36: A raw identifier is masked at the boundary and kept nowhere** (at least 100 runs)
     - **Validates: Requirements 21.3, 21.4, 21.5**
 
-  - [ ] 19.12 Add the phone navigation and wire the screens
+  - [x] 19.12 Add the phone navigation and wire the screens
     - Files: `src/components/PhoneNav.tsx`, `src/components/ScenarioBuilder.tsx` (shell only), `src/components/UserPhonePanel.tsx`, `src/lib/copy.ts`
     - `PhoneNav`: `<nav aria-label>` with three buttons in a `grid grid-cols-3 gap-3`, each `min-h-12 min-w-12`, text wraps at 16px, the selected one has `aria-current="page"`, a filled style, bold text and a `Check` icon. Selecting one calls `sim.showScreen` and changes nothing else
     - `UserPhonePanel` shows the nav above the screen: `pay` is the existing content, `saved` is `BeneficiaryManager`, `custom` is the `ScenarioBuilder` shell. The shell holds only its heading (`COPY.phoneNav.custom`), one intro sentence and `SimulationNotice`; group 22 completes it. Create the `scenario` copy group here with the `intro` string and append `scenario` to `NEW_COPY_GROUPS`; task 21.2 extends it. The reality-check modal still covers the whole phone
     - **Note from task 21.2 (task 21 was built before this one):** the `scenario` group already exists in `src/lib/copy.ts`, with the `intro` string and every other string of the custom payment screen, and `scenario` is already in `NEW_COPY_GROUPS`. So this task only has to use `COPY.scenario.intro` in the shell. It must not create the group again or append `scenario` a second time
+    - **Done, with these choices:** the identifier field is uncontrolled and cleared before masking. Every row command (`patch`, `remove`, `toggleHistory`) dispatches `ROW_PRESS` itself, so a press always clears that row's note. `useBeneficiaries` also exposes `setFormNote` for the "could not be hidden" message, which is set without a request. Saving a rename closes the field at once, and a refusal shows its message beside the row. The history sentences read the clock once when the entries arrive (`Date.now()` in `History`), because the server sends no current time. `PhoneNav.tsx` and `ScenarioBuilder.tsx` already existed from task 22, so this task only added the third nav choice and the saved recipients screen. The first load that cannot reach the server leaves the list loading with the unreachable notice and a retry
     - _Requirements: 21.12, 22.6, 22.7, 22.8, 22.10, 8.8_
 
-  - [ ] 19.13 Write the navigation tests
+  - [x] 19.13 Write the navigation tests
     - File: `src/components/PhoneNav.test.tsx`
     - Exactly three choices in order, one with `aria-current="page"`, Pay selected at start and after a reload, switching changes no URL, history, storage or cookie and leaves the vault, countdown and guardian panel as they were, and at 1024px and wider the payer phone stays left of the guardian phone while either new screen is open
     - _Requirements: 22.6, 22.7, 22.8, 22.10_
 
-  - [ ] 19.14 Extend the smoke tests for the manager and the navigation
+  - [x] 19.14 Extend the smoke tests for the manager and the navigation
     - File: `src/test/smoke.test.ts`
     - Add scenes: manager empty, with indicators, with a `not_ready` note, with the dialog open, with the Remove confirmation, and the navigation. Extend the hit-area and 12px-gap class checks to `input` fields and `label` rows. Keep every shipped rule (no storage, console, pure red, 7:1 contrast, dependencies only `react`, `react-dom` and `lucide-react`)
     - _Requirements: 26.1, 26.2, 26.3, 26.4, 26.5, 26.6, 26.7, 26.9, 28.8_
@@ -725,7 +726,7 @@ Tests sit next to the code they test. Backend property tests use `pgregory.net/r
     - Files: `src/components/ScenarioBuilder.tsx`, `src/lib/useSavedRecipients.ts` (loads the list once on mount through `listBeneficiaries`, aborts on unmount, reports loading, ready, empty or failed)
     - Replace the shell: heading, intro, `SimulationNotice`; the three story buttons with their descriptions visible; amount, hours and retries as `type="text"`, `inputMode="numeric"`, `autoComplete="off"`, with no `onPaste`, no `maxLength` and no input filter; each message in a persistent `aria-live="polite"` container with `aria-invalid` and `aria-describedby` set only while it exists; two `role="switch"` rows; a recipient `<fieldset>` with two radio groups, each with its own visible heading, the Demo_Contacts first and the saved recipients second (its loading, failure or empty sentence directly under the second heading), no radio selected at first; Simulate and, while busy, a `role="status"` line "Checking this payment…" with all its buttons disabled. On a failed submit focus the first bad field
     - **Design conflict C-2:** a story press keeps a Demo_Contact (see task 21.1)
-    - **Done, with one note:** task 19.12 had not been built, so there was no shell. This task created `ScenarioBuilder.tsx` whole and a `PhoneNav.tsx` with only the Pay and Custom payment choices (`grid-cols-2`). Task 19.12 must add the third choice, Saved recipients, to the `SCREENS` list in `PhoneNav.tsx` and switch the grid to `grid-cols-3`, and it must not recreate `PhoneNav.tsx` or `ScenarioBuilder.tsx`. `App.presets.test.tsx` counts five buttons (three Presets and two nav choices) and becomes six
+    - **Done, with one note:** task 19.12 had not been built, so there was no shell. This task created `ScenarioBuilder.tsx` whole and a `PhoneNav.tsx` with only the Pay and Custom payment choices (`grid-cols-2`). Task 19 later added the third choice, Saved recipients, to `PhoneNav.tsx` and made the grid `grid-cols-3`. `App.presets.test.tsx` now counts six buttons (three Presets and three nav choices)
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.7, 5.8, 5.9, 5.10, 5.12, 5.13, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9, 6.10, 7.1, 7.5, 7.6, 8.4, 8.7, 8.8, 26.1, 26.2, 26.3, 26.5, 26.6, 26.7, 26.8_
 
   - [x] 22.2 Wire the builder into `App` and the payer phone
