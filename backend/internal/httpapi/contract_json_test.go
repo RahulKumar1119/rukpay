@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/RahulKumar1119/rukpay/backend/internal/beneficiary"
 	"github.com/RahulKumar1119/rukpay/backend/internal/risk"
 	"github.com/RahulKumar1119/rukpay/backend/internal/store"
 	"github.com/RahulKumar1119/rukpay/backend/internal/vault"
@@ -227,5 +228,164 @@ func TestRouterWritesTheExplanationKeyOnlyWhereThereIsOne(t *testing.T) {
 	}
 	if !strings.Contains(string(present.body), `"explanation":[]`) {
 		t.Errorf("an empty Explanation reads as %s, want \"explanation\":[]", present.body)
+	}
+}
+
+// The saved recipient bodies (Requirement 22.4 and 27.11). Design conflict C-5: the
+// PATCH holds five keys, the three it changes and the two switches that say whether
+// the request is made under pressure.
+
+var unknownKeys = []string{"otp", "pin", "password", "passcode", "cvv", "account_number", "upi_id", "phone"}
+
+// A Beneficiary_View declares the ten keys it always writes, verified_at only once
+// a check has passed, and history only on the single-recipient read. It has no key
+// for the payment count, the first payment, the version or the expiry.
+func TestBeneficiaryViewKeys(t *testing.T) {
+	always := []string{
+		"added_at", "age_hours", "beneficiary_id", "identifier_masked", "indicators", "label",
+		"pressure_flag", "protection_level", "trust_eligible_at", "trust_level",
+	}
+	want := withKeys(always, "history", "verified_at")
+	if got := contractJSONFields(reflect.TypeOf(beneficiary.View{})); !reflect.DeepEqual(got, want) {
+		t.Fatalf("declared JSON fields of the view = %v, want %v", got, want)
+	}
+
+	e := newBenEnv(false)
+	created := e.do(t, http.MethodPost, pathBeneficiaries, map[string]any{"label": "Aunt", "identifier_masked": "XXXX-XXXX-4821"})
+	if got := contractKeys(t, created.body); !reflect.DeepEqual(got, always) {
+		t.Errorf("a new recipient has the keys %v, want %v", got, always)
+	}
+	id := benView(t, created).ID
+	e.passCheck(t, id)
+	one := e.do(t, http.MethodGet, pathBeneficiaries+"/"+id, nil)
+	if got, want := contractKeys(t, one.body), withKeys(always, "history", "verified_at"); !reflect.DeepEqual(got, want) {
+		t.Errorf("a checked recipient read alone has the keys %v, want %v", got, want)
+	}
+	list := e.do(t, http.MethodGet, pathBeneficiaries, nil)
+	var rows []map[string]json.RawMessage
+	if err := json.Unmarshal(list.body, &rows); err != nil || len(rows) != 1 {
+		t.Fatalf("list = %s, %v", list.body, err)
+	}
+	if _, has := rows[0]["history"]; has {
+		t.Errorf("the list carries history")
+	}
+	if _, has := rows[0]["verified_at"]; !has {
+		t.Errorf("a checked recipient in the list has no verified_at")
+	}
+	for _, banned := range []string{"payment_count", "first_payment", "version", "expires_at"} {
+		if strings.Contains(string(one.body), banned) {
+			t.Errorf("the view holds %q", banned)
+		}
+	}
+
+	// A view survives a round trip.
+	var view beneficiary.View
+	if err := json.Unmarshal(one.body, &view); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	again, err := json.Marshal(view)
+	if err != nil || string(again) != string(one.body) {
+		t.Errorf("round trip = %s (%v), want %s", again, err, one.body)
+	}
+}
+
+// The request bodies declare exactly their keys.
+func TestBeneficiaryRequestBodiesDeclareOnlyTheirKeys(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		typ  reflect.Type
+		want []string
+	}{
+		{"add", reflect.TypeOf(addBody{}), []string{"active_unknown_call", "identifier_masked", "is_late_night", "label"}},
+		{"patch", reflect.TypeOf(patchBody{}), []string{"active_unknown_call", "is_late_night", "label", "protection_level", "trust_level"}},
+		{"verification", reflect.TypeOf(verificationBody{}), []string{"answers"}},
+		{"verification answer", reflect.TypeOf(verificationResponse{}), []string{"beneficiary", "message", "outcome"}},
+		{"removed", reflect.TypeOf(removedBody{}), []string{"removed"}},
+	} {
+		if got := contractJSONFields(tt.typ); !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%s: declared JSON fields = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
+// The evaluate body gains one key, beneficiary_id, and nothing else (Requirement
+// 22.4). The embedded signals appear at the top level, as before.
+func TestEvaluateBodyGainsOnlyBeneficiaryID(t *testing.T) {
+	id := strings.Repeat("a", 32)
+	full := vault.EvaluateRequest{
+		Signals:            risk.Signals{AmountINR: 1, BeneficiaryAgeHrs: 1, IsLateNight: true, ActiveUnknownCall: true, RapidRetryCount: 1},
+		PayerAccountMasked: "XXXX-XXXX-4821", BeneficiaryMasked: "XXXX-XXXX-4822", UPIMasked: "r***@okaxis", PhoneMasked: "+91-XXXXXX3210",
+		BeneficiaryID: &id, BeneficiaryAgeOmitted: true,
+	}
+	raw, err := json.Marshal(full)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	want := []string{
+		"active_unknown_call", "amount_inr", "beneficiary_age_hours", "beneficiary_id", "beneficiary_masked", "is_late_night",
+		"payer_account_masked", "phone_masked", "rapid_retry_count", "upi_masked",
+	}
+	if got := contractKeys(t, raw); !reflect.DeepEqual(got, want) {
+		t.Errorf("evaluate keys = %v, want %v", got, want)
+	}
+	if strings.Contains(string(raw), "Omitted") || strings.Contains(string(raw), "omitted") {
+		t.Errorf("the router's own flag is in the JSON: %s", raw)
+	}
+	// Without an id the key is not written at all.
+	raw, _ = json.Marshal(vault.EvaluateRequest{Signals: risk.Signals{AmountINR: 1}})
+	if strings.Contains(string(raw), "beneficiary_id") {
+		t.Errorf("a request with no id writes the key: %s", raw)
+	}
+}
+
+// A field that the API does not declare, such as an OTP, a PIN, a password or a raw
+// identifier, decodes without an error, is dropped, and never appears when the
+// request is encoded again.
+func TestUnknownFieldsAreDroppedFromEveryRecipientBody(t *testing.T) {
+	extra := ""
+	for _, key := range unknownKeys {
+		extra += `,"` + key + `":"SENTINEL-` + key + `"`
+	}
+	for _, tt := range []struct {
+		name string
+		body string
+		dst  any
+	}{
+		{"add", `{"label":"Raj","identifier_masked":"XXXX-XXXX-4821","is_late_night":true` + extra + `}`, &addBody{}},
+		{"patch", `{"label":"Raj","trust_level":"NEW","is_late_night":false` + extra + `}`, &patchBody{}},
+		{"verification", `{"answers":{"coercion":"NO","acquaintance":"YES","secrecy":"NO"}` + extra + `}`, &verificationBody{}},
+		{"evaluate", `{"amount_inr":450,"beneficiary_age_hours":720` + extra + `}`, &vault.EvaluateRequest{}},
+	} {
+		if err := decodeBytes([]byte(tt.body), tt.dst); err != nil {
+			t.Errorf("%s: decode = %v, want nil: an unknown field must be ignored", tt.name, err)
+			continue
+		}
+		again, err := json.Marshal(tt.dst)
+		if err != nil {
+			t.Fatalf("%s: marshal: %v", tt.name, err)
+		}
+		for _, key := range unknownKeys {
+			if strings.Contains(string(again), key) || strings.Contains(string(again), "SENTINEL") {
+				t.Errorf("%s: the request encodes as %s, which holds %q", tt.name, again, key)
+			}
+		}
+	}
+}
+
+// Each request body survives a round trip: what is decoded is what is encoded.
+func TestRecipientBodiesRoundTrip(t *testing.T) {
+	add := addBody{Label: "Raj", IdentifierMasked: "r***@okaxis", IsLateNight: true, ActiveUnknownCall: false}
+	raw, _ := json.Marshal(add)
+	var addBack addBody
+	if err := decodeBytes(raw, &addBack); err != nil || addBack != add {
+		t.Errorf("add round trip = %+v (%v), want %+v", addBack, err, add)
+	}
+	label, trust := "Raj", "TRUSTED"
+	patch := patchBody{Label: &label, TrustLevel: &trust, IsLateNight: json.RawMessage("true"), ActiveUnknownCall: json.RawMessage("false")}
+	raw, _ = json.Marshal(patch)
+	var patchBack patchBody
+	if err := decodeBytes(raw, &patchBack); err != nil || *patchBack.Label != label || *patchBack.TrustLevel != trust ||
+		string(patchBack.IsLateNight) != "true" || string(patchBack.ActiveUnknownCall) != "false" || patchBack.ProtectionLevel != nil {
+		t.Errorf("patch round trip = %+v (%v)", patchBack, err)
 	}
 }
