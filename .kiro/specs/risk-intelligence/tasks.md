@@ -507,53 +507,54 @@ Tests sit next to the code they test. Backend property tests use `pgregory.net/r
   - Run in `backend/`: `gofmt -l .` (no output), `go vet ./...`, `go test -race -count=1 ./... -rapid.checks=1000`
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 16. Serve the Beneficiary API
+- [x] 16. Serve the Beneficiary API
   - GitHub issue: #5 (https://github.com/RahulKumar1119/rukpay/issues/5)
-  - [ ] 16.1 Add the quiet route, error codes and CORS methods
+  - [x] 16.1 Add the quiet route, error codes and CORS methods
     - Files: `httpapi/route.go`, `httpapi/errors.go`, `httpapi/middleware.go`
     - `handleQuiet` registers a route whose `{id}` is not passed to `setVaultID`, so a Beneficiary_Id is never logged. Add the codes `duplicate_beneficiary`, `beneficiary_limit`, `not_ready`, `state_conflict` with the design's fixed messages, `errorBody.Beneficiary *beneficiary.View`, `classifyBeneficiary(err)`, and a `classify` case that maps `vault.ErrInvalidBeneficiary` to 400 `invalid_field` with field `beneficiary_id`. `Access-Control-Allow-Methods` becomes `GET, POST, PATCH, DELETE, OPTIONS`
     - _Requirements: 15.1, 15.9, 15.11, 15.12, 15.13, 18.5, 24.4_
 
-  - [ ] 16.2 Wire the services and split the body decoding
+  - [x] 16.2 Wire the services and split the body decoding
     - Files: `httpapi/router.go`
     - `Deps.Beneficiaries store.BeneficiaryStore`; `Build` fills `Deps.History` and `Deps.Beneficiaries` from `store.Extensions` (task 11.5); `assemble` calls `SetBeneficiaries`, builds `beneficiary.New(deps.Beneficiaries, store.PayerKey, deps.Clock)` and registers the six routes. Split `decodeJSON` into `readBody` and `decodeBytes` (same behaviour); `decodeEvaluate` probes the raw body once and sets `BeneficiaryAgeOmitted` when `beneficiary_age_hours` is absent or null
     - _Requirements: 15.1, 15.14, 15.15, 18.3, 23.2_
 
-  - [ ] 16.3 Implement the list, add and get handlers in `httpapi/beneficiaries.go`
+  - [x] 16.3 Implement the list, add and get handlers in `httpapi/beneficiaries.go`
     - List returns a bare array (`[]` when empty), ordered by added time then id, without history. Add decodes `label`, `identifier_masked`, `is_late_night`, `active_unknown_call` and returns 201 with the View, or 400 `invalid_field` (`label` when both are at fault), 409 `duplicate_beneficiary`, 409 `beneficiary_limit`. Get returns the View with history newest first. Check order: size, shape, field values, id not stored, then 409
     - _Requirements: 14.5, 14.6, 14.7, 14.8, 14.10, 15.2, 15.3, 15.4, 15.9, 15.14, 15.15, 15.16_
 
-  - [ ] 16.4 Implement the patch, delete and verification handlers
+  - [x] 16.4 Implement the patch, delete and verification handlers
     - **Design conflicts C-4 and C-5:** a PATCH holds `label`, `trust_level`, `protection_level` plus the optional `is_late_night` and `active_unknown_call`. The two flags and `answers` are decoded raw; anything other than the JSON `true` or `false` gives `invalid_field` naming the flag, and `answers` that is not an object, or an answer that is not exactly `YES` or `NO`, gives `invalid_field` naming `answers` or the first offending answer. Every other wrong JSON type is `invalid_request`
     - PATCH returns 200 with the View, 409 `not_ready` with `field` and the cause's message, or 409 `state_conflict` with the current View; DELETE returns 200 `{"removed": true}`; verification returns `{"outcome", "message"?, "beneficiary"}`. Store failures give 500 `internal`
+    - **Done, with these choices:** the handlers are in `httpapi/beneficiaries.go`. A recipient body must be one JSON object, so `null`, a list or a bare value is `invalid_request` there (the shipped `decodeJSON` is unchanged and still lets `null` through for the older routes). `beneficiary.Clock` is a distinct type from `vault.Clock`, so `assemble` converts it. Without a `BeneficiaryStore` the six routes answer 500 `internal`. A path that matches no route, such as one with an empty or extra segment, still gets the dispatcher's own 404 with the shipped payment message. The shipped `TestRejectedRequestsAndExtraFieldsLeaveNothingInTheHistory` was already adjusted in task 14. This task changed no other shipped test
     - _Requirements: 15.5, 15.6, 15.7, 15.8, 15.10, 15.14, 15.15, 15.16, 16.14, 16.15, 17.1, 17.4, 17.11_
 
-  - [ ] 16.5 Write router example tests for the six routes
+  - [x] 16.5 Write router example tests for the six routes
     - Files: `httpapi/beneficiaries_test.go`, `httpapi/beneficiaries_limits_test.go`
     - One success per route with the right status and keys; every status and code of Requirements 14 to 18; the four `not_ready` texts; body of exactly 65,536 bytes accepted, 65,537 bytes gives 413, invalid JSON gives 400; the CORS preflight lists `PATCH` and `DELETE`; log capture with a sentinel label, identifier and id leaves only method, pattern and status
     - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.8, 15.9, 15.11, 15.12, 15.13, 15.14, 27.13_
 
-  - [ ] 16.6 Write evaluate tests for `beneficiary_id`
+  - [x] 16.6 Write evaluate tests for `beneficiary_id`
     - File: `httpapi/evaluate_beneficiary_test.go`
     - A bad, unknown or expired id gives 400 `invalid_field` with field `beneficiary_id` and creates nothing; a named recipient scores with its age and care points, writes the PAYMENT entry, and the request's masked fields are ignored; an omitted `beneficiary_age_hours` differs from `0`
     - _Requirements: 18.1, 18.2, 18.3, 18.4, 18.5, 18.11_
 
-  - [ ]* 16.7 Write property test for error answers
+  - [x]* 16.7 Write property test for error answers
     - File: `httpapi/pbt_beneficiaries_test.go`
     - **Property 28: Error answers are fixed, safe and in the stated order**
     - **Validates: Requirements 15.7, 15.9, 15.11, 15.15, 15.16, 16.15, 24.4**
 
-  - [ ]* 16.8 Write property test for privacy
+  - [x]* 16.8 Write property test for privacy
     - File: `httpapi/pbt_privacy_test.go`
     - **Property 29: Nothing submitted is kept, logged or echoed** (sentinel OTP, PIN, password, CVV, raw account, UPI and phone values in known and unknown fields of the evaluate route and every Beneficiary route)
     - **Validates: Requirements 14.9, 15.13, 24.1, 24.2, 24.3, 24.9, 24.10**
 
-  - [ ] 16.9 Extend the JSON contract test for the new bodies
+  - [x] 16.9 Extend the JSON contract test for the new bodies
     - File: `httpapi/contract_json_test.go`
     - Pin the key set of the Beneficiary_View (`verified_at` only when set), the POST body, the PATCH body (five keys, design conflict C-5), the verification body, and the `beneficiary_id` added to the evaluate body; round-trip each type; prove unknown fields such as `otp`, `pin`, `password`, `passcode`, `cvv`, `account_number`, `upi_id` and `phone` decode, are dropped, and never appear when the value is encoded again
     - _Requirements: 22.4, 27.11_
 
-  - [ ] 16.10 Write the backward-compatibility regression test
+  - [x] 16.10 Write the backward-compatibility regression test
     - File: `httpapi/compat_test.go`
     - With no new field, an empty history and no recipient, the evaluate response has the same `state`, `risk_score`, `settled`, `remaining_seconds`, `reconfirm_required`, `metadata` and token fields as before; the six old routes keep their methods, statuses and codes; the vault state machine, 900 s lock, lazy expiry and fast-forward behave as before; the three Presets keep their states after history and recipients exist
     - _Requirements: 23.1, 23.2, 23.3, 23.6, 9.9_
