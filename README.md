@@ -574,10 +574,13 @@ A switch at the top of the page, with no sign-in, for people with little digital
 - **Keyboard.** A skip link comes first, every control is a real button, and the focus ring is the one used everywhere.
 - **Not stored.** The choice lives in memory, so a reload returns to the Standard view. It is not in `localStorage`, a cookie or the URL, which keeps the smoke checks as strict as before. Saving it waits for the payer settings of issue #11.
 
+Checked by an automated scan: `src/a11y.axe.test.tsx` runs axe-core (a dev dependency) over seven screens in the Standard view and at both Simple view sizes. It found two real problems, which are fixed: two regions with the same name on the saved recipients screen, and the evidence card repeating one region name on both phones. jsdom has no layout, so axe cannot check color contrast there. The class-based contrast checks in `smoke.test.ts` do that.
+
+Checked in headless Chrome: no sideways scrolling and no target under 48 pixels from 320 to 1280 pixels wide, in the Standard view and at both Simple view sizes, on the start, held, reality-check and cancelled screens. A 360 pixel phone at a 200 percent browser zoom is only 180 CSS pixels wide, and the page does overflow there, in the Standard view too. That is below the 320 pixel width that WCAG reflow uses, and it is not fixed.
+
 Not done, and why:
 
 - Not tested with a screen reader (VoiceOver or NVDA). Read aloud was tested with a stubbed speech engine only.
-- No axe scan, to avoid a new dev dependency.
 - The copy was not reworded. The three questions and the pause message have fixed wording from the steering files, and a few longer lines (for example the recipient questions) remain over 14 words.
 - A real-browser walk-through of the three presets in the Simple view has not been done by a person.
 
