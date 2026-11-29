@@ -29,15 +29,14 @@ export interface Preset extends PaymentScenario {
   buttonLabel: string;
 }
 
-const { presetBar } = COPY;
 
 export const PRESETS: readonly [Preset, Preset, Preset] = [
   {
     id: "safe",
-    buttonLabel: presetBar.safeLabel,
-    payeeLabel: presetBar.safePayee,
+    get buttonLabel() { return COPY.presetBar.safeLabel; },
+    get payeeLabel() { return COPY.presetBar.safePayee; },
     payeeMasked: "s***@okaxis",
-    timeLabel: presetBar.safeTime,
+    get timeLabel() { return COPY.presetBar.safeTime; },
     request: {
       amount_inr: 450,
       beneficiary_age_hours: 720,
@@ -49,10 +48,10 @@ export const PRESETS: readonly [Preset, Preset, Preset] = [
   },
   {
     id: "medium",
-    buttonLabel: presetBar.mediumLabel,
-    payeeLabel: presetBar.mediumPayee,
+    get buttonLabel() { return COPY.presetBar.mediumLabel; },
+    get payeeLabel() { return COPY.presetBar.mediumPayee; },
     payeeMasked: "XXXX-XXXX-3307",
-    timeLabel: presetBar.mediumTime,
+    get timeLabel() { return COPY.presetBar.mediumTime; },
     request: {
       amount_inr: 18000,
       beneficiary_age_hours: 6,
@@ -64,10 +63,10 @@ export const PRESETS: readonly [Preset, Preset, Preset] = [
   },
   {
     id: "high",
-    buttonLabel: presetBar.highLabel,
-    payeeLabel: presetBar.highPayee,
+    get buttonLabel() { return COPY.presetBar.highLabel; },
+    get payeeLabel() { return COPY.presetBar.highPayee; },
     payeeMasked: "XXXX-XXXX-4821",
-    timeLabel: presetBar.highTime,
+    get timeLabel() { return COPY.presetBar.highTime; },
     request: {
       amount_inr: 85000,
       beneficiary_age_hours: 1,

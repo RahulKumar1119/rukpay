@@ -1,7 +1,7 @@
 import { Loader2 } from "lucide-react";
 import { useRef, type FormEvent } from "react";
 import type { BeneficiaryView } from "../lib/api";
-import { COPY } from "../lib/copy";
+import { COPY, liveGroup } from "../lib/copy";
 import {
   DEMO_CONTACTS,
   FIELD_ORDER,
@@ -15,13 +15,19 @@ import type { Simulator } from "../lib/useSimulator";
 import { SimulationNotice } from "./SimulationNotice";
 import { BUTTON_ACTION, BUTTON_QUIET, CHOICE_ROW, FIELD } from "./ui";
 
-const { scenario: text } = COPY;
+const text = liveGroup("scenario");
 
-const FIELD_COPY: Record<FieldName, { label: string; placeholder: string }> = {
-  amount: { label: text.amountLabel, placeholder: text.amountPlaceholder },
-  hours: { label: text.hoursLabel, placeholder: text.hoursPlaceholder },
-  retries: { label: text.retriesLabel, placeholder: text.retriesPlaceholder },
-};
+/** The label and placeholder of a field, in the current language. */
+function fieldCopy(field: FieldName): { label: string; placeholder: string } {
+  switch (field) {
+    case "amount":
+      return { label: text.amountLabel, placeholder: text.amountPlaceholder };
+    case "hours":
+      return { label: text.hoursLabel, placeholder: text.hoursPlaceholder };
+    case "retries":
+      return { label: text.retriesLabel, placeholder: text.retriesPlaceholder };
+  }
+}
 
 /** A calm message. The container around it stays in the page, so a screen reader announces each new message. */
 function Message({ id, message }: { id: string; message: FieldMessage | undefined }) {
@@ -119,7 +125,7 @@ export function ScenarioBuilder({ sim, form }: { sim: Simulator; form: ScenarioF
           return (
             <div key={field} className="flex flex-col gap-2">
               <label htmlFor={id} className="text-lg font-semibold">
-                {FIELD_COPY[field].label}
+                {fieldCopy(field).label}
               </label>
               <input
                 ref={refs[field]}
@@ -129,7 +135,7 @@ export function ScenarioBuilder({ sim, form }: { sim: Simulator; form: ScenarioF
                 inputMode="numeric"
                 autoComplete="off"
                 spellCheck={false}
-                placeholder={FIELD_COPY[field].placeholder}
+                placeholder={fieldCopy(field).placeholder}
                 value={form.form[field]}
                 readOnly={readOnly}
                 aria-invalid={message ? true : undefined}

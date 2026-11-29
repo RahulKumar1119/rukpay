@@ -102,10 +102,10 @@ export interface DemoContact {
  * counts. Each value is in a format that `store.ValidateMasked` accepts.
  */
 export const DEMO_CONTACTS: readonly DemoContact[] = [
-  { id: "shop", label: COPY.scenario.contactShop, masked: "n***@okaxis", defaultHours: 720 },
-  { id: "friend", label: COPY.scenario.contactFriend, masked: "+91-XXXXXX5521", defaultHours: 2400 },
-  { id: "new", label: COPY.scenario.contactNew, masked: "XXXX-XXXX-5518", defaultHours: 6 },
-  { id: "fresh", label: COPY.scenario.contactFresh, masked: "XXXX-XXXX-7743", defaultHours: 1 },
+  { id: "shop", get label() { return COPY.scenario.contactShop; }, masked: "n***@okaxis", defaultHours: 720 },
+  { id: "friend", get label() { return COPY.scenario.contactFriend; }, masked: "+91-XXXXXX5521", defaultHours: 2400 },
+  { id: "new", get label() { return COPY.scenario.contactNew; }, masked: "XXXX-XXXX-5518", defaultHours: 6 },
+  { id: "fresh", get label() { return COPY.scenario.contactFresh; }, masked: "XXXX-XXXX-7743", defaultHours: 1 },
 ];
 
 /** Who the payment is for. A demo contact is named by its id and a saved recipient by the id and facts the server gave. */
@@ -152,8 +152,8 @@ export interface FraudScenario {
 export const FRAUD_SCENARIOS: readonly [FraudScenario, FraudScenario, FraudScenario] = [
   {
     id: "digital",
-    label: COPY.scenario.digitalLabel,
-    description: COPY.scenario.digitalText,
+    get label() { return COPY.scenario.digitalLabel; },
+    get description() { return COPY.scenario.digitalText; },
     amount: "60000",
     hours: "2",
     retries: "0",
@@ -162,8 +162,8 @@ export const FRAUD_SCENARIOS: readonly [FraudScenario, FraudScenario, FraudScena
   },
   {
     id: "courier",
-    label: COPY.scenario.courierLabel,
-    description: COPY.scenario.courierText,
+    get label() { return COPY.scenario.courierLabel; },
+    get description() { return COPY.scenario.courierText; },
     amount: "12500",
     hours: "5",
     retries: "1",
@@ -172,8 +172,8 @@ export const FRAUD_SCENARIOS: readonly [FraudScenario, FraudScenario, FraudScena
   },
   {
     id: "kyc",
-    label: COPY.scenario.kycLabel,
-    description: COPY.scenario.kycText,
+    get label() { return COPY.scenario.kycLabel; },
+    get description() { return COPY.scenario.kycText; },
     amount: "4999",
     hours: "3",
     retries: "2",

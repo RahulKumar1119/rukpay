@@ -53,7 +53,8 @@ export interface BeneficiariesApi extends BeneficiaryCommands {
   state: BeneficiaryState;
 }
 
-const GENERIC = COPY.unreachable.message;
+/** The calm sentence for a failure that has no message of its own. Read when used, so it follows the language. */
+const generic = (): string => COPY.unreachable.message;
 
 export function useBeneficiaries(): BeneficiariesApi {
   const [state, dispatch] = useReducer(beneficiaryReducer, initialBeneficiaryState);
@@ -101,14 +102,14 @@ export function useBeneficiaries(): BeneficiariesApi {
     const rowError = (id: string) => (err: ApiError) => {
       if (err.beneficiary !== undefined) dispatch({ type: "UPSERT", view: err.beneficiary });
       const kind = err.code === "not_ready" ? "not_ready" : "error";
-      dispatch({ type: "ROW_NOTE", id, note: { kind, text: err.message || GENERIC } });
+      dispatch({ type: "ROW_NOTE", id, note: { kind, text: err.message || generic() } });
     };
 
     const commands: BeneficiaryCommands = {
       load() {
         void run(
           (signal) => listBeneficiaries(signal),
-          (err) => dispatch({ type: "FORM_NOTE", note: { kind: "error", text: err.message || GENERIC } }),
+          (err) => dispatch({ type: "FORM_NOTE", note: { kind: "error", text: err.message || generic() } }),
           () => commands.load(),
         ).then((items) => {
           if (items !== undefined) dispatch({ type: "LOADED", items });
@@ -118,7 +119,7 @@ export function useBeneficiaries(): BeneficiariesApi {
         dispatch({ type: "FORM_NOTE", note: null });
         const view = await run(
           (signal) => addBeneficiary(body, signal),
-          (err) => dispatch({ type: "FORM_NOTE", note: { kind: "error", text: err.message || GENERIC } }),
+          (err) => dispatch({ type: "FORM_NOTE", note: { kind: "error", text: err.message || generic() } }),
           () => void commands.add(body),
         );
         if (view === undefined) return;
@@ -173,7 +174,7 @@ export function useBeneficiaries(): BeneficiariesApi {
         dispatch({ type: "UPSERT", view: result.beneficiary });
         dispatch({ type: "CLOSE_VERIFY" });
         if (result.outcome === "NOT_PASSED") {
-          dispatch({ type: "ROW_NOTE", id, note: { kind: "not_passed", text: result.message ?? GENERIC } });
+          dispatch({ type: "ROW_NOTE", id, note: { kind: "not_passed", text: result.message ?? generic() } });
         }
       },
       retry() {

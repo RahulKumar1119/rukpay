@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { VaultView } from "./api";
+import { COPY } from "./copy";
 
 /** The label read aloud changes at most this often, in milliseconds (Requirement 5.6). */
 export const SPOKEN_REFRESH_MS = 10_000;
@@ -39,16 +40,17 @@ export function parseCountdown(text: string): number {
   return Number(match[1]) * 60 + Number(match[2]);
 }
 
-const plural = (n: number, unit: string): string => `${n} ${unit}${n === 1 ? "" : "s"}`;
+const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
-/** The time in words for a screen reader: "14 minutes and 5 seconds". */
+/** The time in words for a screen reader, in the current language: "14 minutes and 5 seconds". */
 export function spokenCountdown(totalSeconds: number): string {
   const whole = Number.isFinite(totalSeconds) ? Math.max(0, Math.trunc(totalSeconds)) : 0;
   const minutes = Math.floor(whole / 60);
   const seconds = whole % 60;
-  if (minutes === 0) return plural(seconds, "second");
-  if (seconds === 0) return plural(minutes, "minute");
-  return `${plural(minutes, "minute")} and ${plural(seconds, "second")}`;
+  const v = COPY.vaultCard;
+  if (minutes === 0) return count(seconds, v.second, v.seconds);
+  if (seconds === 0) return count(minutes, v.minute, v.minutes);
+  return `${count(minutes, v.minute, v.minutes)} ${v.and} ${count(seconds, v.second, v.seconds)}`;
 }
 
 /**
@@ -71,7 +73,8 @@ export function useCountdown(view: VaultView | null, onZero: () => void): { text
   const remaining = locked ? view.remaining_seconds : 0;
 
   const [seconds, setSeconds] = useState(remaining);
-  const [spoken, setSpoken] = useState(() => spokenCountdown(remaining));
+  // The seconds the label is built from, not the label itself, so a change of language rewrites it at once.
+  const [spokenSeconds, setSpokenSeconds] = useState(remaining);
 
   const onZeroRef = useRef(onZero);
   const firedFor = useRef<string | null>(null);
@@ -84,7 +87,7 @@ export function useCountdown(view: VaultView | null, onZero: () => void): { text
   useEffect(() => {
     if (!locked) {
       setSeconds(0);
-      setSpoken(spokenCountdown(0));
+      setSpokenSeconds(0);
       lastSpoken.current = null;
       return undefined;
     }
@@ -100,7 +103,7 @@ export function useCountdown(view: VaultView | null, onZero: () => void): { text
       const last = lastSpoken.current;
       if (last === null || last.vaultId !== vaultId || now - last.at >= SPOKEN_REFRESH_MS) {
         lastSpoken.current = { vaultId, at: now };
-        setSpoken(spokenCountdown(left));
+        setSpokenSeconds(left);
       }
 
       if (left === 0 && firedFor.current !== vaultId) {
@@ -114,5 +117,5 @@ export function useCountdown(view: VaultView | null, onZero: () => void): { text
     return () => clearInterval(timer);
   }, [locked, vaultId, remaining]);
 
-  return { text: formatCountdown(seconds), spoken };
+  return { text: formatCountdown(seconds), spoken: spokenCountdown(spokenSeconds) };
 }

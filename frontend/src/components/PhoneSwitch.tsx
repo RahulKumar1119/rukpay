@@ -4,7 +4,7 @@ import { BUTTON_ACTION, BUTTON_QUIET } from "./ui";
 
 export type PhoneChoice = "user" | "guardian";
 
-const CHOICES: readonly { id: PhoneChoice; label: string }[] = [
+const choices = (): readonly { id: PhoneChoice; label: string }[] => [
   { id: "user", label: COPY.app.userPhoneLabel },
   { id: "guardian", label: COPY.app.guardianPhoneLabel },
 ];
@@ -18,7 +18,7 @@ export function PhoneSwitch({ current, onSelect }: { current: PhoneChoice; onSel
   return (
     <nav aria-label={COPY.viewControls.phoneGroup}>
       <ul className="flex flex-wrap gap-3">
-        {CHOICES.map(({ id, label }) => {
+        {choices().map(({ id, label }) => {
           const selected = id === current;
           return (
             <li key={id} className="flex">

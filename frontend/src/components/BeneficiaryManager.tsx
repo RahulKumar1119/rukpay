@@ -3,19 +3,19 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "rea
 import type { BeneficiaryView, HistoryEntry } from "../lib/api";
 import { ageText, careText, historyText, IDENTIFIER_KINDS, indicatorSentences, maskerFor, trustText, type IdentifierKind } from "../lib/beneficiaries";
 import type { BeneficiariesApi } from "../lib/useBeneficiaries";
-import { COPY } from "../lib/copy";
+import { liveGroup } from "../lib/copy";
 import { SimulationNotice } from "./SimulationNotice";
 import { UnreachableNotice } from "./UnreachableNotice";
 import { VerificationDialog } from "./VerificationDialog";
 import { BUTTON_ACTION, BUTTON_QUIET, CHOICE_ROW, FIELD } from "./ui";
 
-const { beneficiary: text } = COPY;
+const text = liveGroup("beneficiary");
 const REDACTED = "[REDACTED]";
 
-const KIND_TEXT: Record<IdentifierKind, { kind: string; id: string }> = {
-  account: { kind: text.kindAccount, id: text.idLabelAccount },
-  upi: { kind: text.kindUpi, id: text.idLabelUpi },
-  phone: { kind: text.kindPhone, id: text.idLabelPhone },
+const KIND_TEXT: Record<IdentifierKind, { readonly kind: string; readonly id: string }> = {
+  account: { get kind() { return text.kindAccount; }, get id() { return text.idLabelAccount; } },
+  upi: { get kind() { return text.kindUpi; }, get id() { return text.idLabelUpi; } },
+  phone: { get kind() { return text.kindPhone; }, get id() { return text.idLabelPhone; } },
 };
 
 /** A note box. The container stays in the page, so a screen reader announces a new note. */

@@ -70,15 +70,15 @@ export function indicatorSentences(view: BeneficiaryView): string[] {
 }
 
 const HISTORY_WORDS: Record<HistoryKind, string> = {
-  ADDED: COPY.beneficiary.historyAdded,
-  VERIFIED: COPY.beneficiary.historyVerified,
-  VERIFICATION_NOT_PASSED: COPY.beneficiary.historyNotPassed,
-  TRUSTED: COPY.beneficiary.historyTrusted,
-  TRUST_REMOVED: COPY.beneficiary.historyTrustRemoved,
-  PROTECTION_RAISED: COPY.beneficiary.historyRaised,
-  PROTECTION_LOWERED: COPY.beneficiary.historyLowered,
-  RENAMED: COPY.beneficiary.historyRenamed,
-  PAYMENT: COPY.beneficiary.historyPayment,
+  get ADDED() { return COPY.beneficiary.historyAdded; },
+  get VERIFIED() { return COPY.beneficiary.historyVerified; },
+  get VERIFICATION_NOT_PASSED() { return COPY.beneficiary.historyNotPassed; },
+  get TRUSTED() { return COPY.beneficiary.historyTrusted; },
+  get TRUST_REMOVED() { return COPY.beneficiary.historyTrustRemoved; },
+  get PROTECTION_RAISED() { return COPY.beneficiary.historyRaised; },
+  get PROTECTION_LOWERED() { return COPY.beneficiary.historyLowered; },
+  get RENAMED() { return COPY.beneficiary.historyRenamed; },
+  get PAYMENT() { return COPY.beneficiary.historyPayment; },
 };
 
 /**

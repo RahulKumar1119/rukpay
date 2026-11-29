@@ -72,9 +72,9 @@ export type FormAction =
   | { type: "LEAVE" };
 
 const CLIENT_TEXT: Record<FieldName, string> = {
-  amount: COPY.scenario.amountError,
-  hours: COPY.scenario.hoursError,
-  retries: COPY.scenario.retriesError,
+  get amount() { return COPY.scenario.amountError; },
+  get hours() { return COPY.scenario.hoursError; },
+  get retries() { return COPY.scenario.retriesError; },
 };
 
 /**

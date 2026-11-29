@@ -4,7 +4,7 @@ import { speechSupported } from "../lib/speech";
 import { useViewSettings, type TextSize } from "../lib/viewSettings";
 import { BUTTON_ACTION, BUTTON_QUIET } from "./ui";
 
-const SIZES: readonly { size: TextSize; label: string }[] = [
+const sizes = (): readonly { size: TextSize; label: string }[] => [
   { size: "large", label: COPY.viewControls.sizeLarge },
   { size: "larger", label: COPY.viewControls.sizeLarger },
 ];
@@ -35,7 +35,7 @@ export function ViewControls() {
         {view.simple && (
           <>
             <div role="group" aria-label={v.sizeGroup} className="flex flex-wrap gap-3">
-              {SIZES.map(({ size, label }) => (
+              {sizes().map(({ size, label }) => (
                 <Toggle key={size} on={view.size === size} label={label} onPress={() => view.setSize(size)} />
               ))}
             </div>

@@ -3,8 +3,12 @@
  * server: the text is spoken on the device. It is off until a person asks.
  */
 
-/** The voice language. English as spoken in India, so rupee amounts sound right. */
-export const SPEECH_LANG = "en-IN";
+import { getCopyLanguage, LANGUAGES } from "./copy";
+
+/** The voice language for the page's current language, such as "en-IN" or "hi-IN". */
+function speechLang(): string {
+  return LANGUAGES.find((info) => info.code === getCopyLanguage())?.tag ?? "en-IN";
+}
 
 /** True when this browser can speak. */
 export function speechSupported(): boolean {
@@ -22,7 +26,7 @@ export function speak(text: string): void {
   if (!speechSupported() || text.trim() === "") return;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = SPEECH_LANG;
+  utterance.lang = speechLang();
   utterance.rate = 0.9;
   window.speechSynthesis.speak(utterance);
 }
