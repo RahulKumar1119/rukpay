@@ -16,7 +16,7 @@ export function Countdown({ view, onZero }: { view: VaultView; onZero: () => voi
     <div
       role="timer"
       aria-label={`${COPY.vaultCard.timeLeft}: ${spoken}`}
-      className="inline-flex w-fit items-center gap-3 rounded-xl bg-vault-deep px-4 py-2 text-3xl font-bold tabular-nums text-white"
+      className="inline-flex w-fit max-w-full flex-wrap items-center gap-3 rounded-xl bg-vault-deep px-4 py-2 text-3xl font-bold tabular-nums text-white"
     >
       <Clock aria-hidden="true" className="h-7 w-7 shrink-0" />
       <span>{text}</span>

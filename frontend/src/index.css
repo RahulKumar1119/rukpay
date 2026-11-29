@@ -3,9 +3,13 @@
 @tailwind utilities;
 
 @layer base {
-  /* 16 px is the smallest body size. Larger text is set per component. */
+  /*
+   * 100 percent is the browser's own size, which is 16 px unless the person
+   * chose a larger one. Every size in the app is in rem, so the Simple view only
+   * changes this one value. See lib/viewSettings.tsx.
+   */
   html {
-    font-size: 16px;
+    font-size: 100%;
     -webkit-text-size-adjust: 100%;
   }
 
@@ -42,4 +46,16 @@
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+/*
+ * The Simple view: one column for the phone navigation, a little more room
+ * between lines, and long words that wrap instead of running off the screen, so
+ * nothing needs sideways scrolling at 200 percent zoom or on a 360 pixel phone.
+ */
+html[data-view="simple"] body {
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+html[data-view="simple"] .nav-stack {
+  grid-template-columns: minmax(0, 1fr);
 }

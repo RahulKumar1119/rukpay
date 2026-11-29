@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import type { Answer, Answers } from "../lib/api";
 import { COPY, questionProgress } from "../lib/copy";
+import { ListenButton } from "./ListenButton";
 import { UnreachableNotice } from "./UnreachableNotice";
 import { BUTTON_AMBER } from "./ui";
 
@@ -136,6 +137,7 @@ export function RealityCheckModal({ open, onSubmit, unreachable, onRetry }: Real
           <p id={questionId} className="text-xl font-semibold leading-snug">
             {COPY.realityCheck.questions[step]}
           </p>
+          <ListenButton text={COPY.realityCheck.questions[step] ?? ""} />
           {earlier && (
             <p className="text-lg">
               {COPY.realityCheck.earlierAnswer} {earlier === "YES" ? COPY.realityCheck.yes : COPY.realityCheck.no}

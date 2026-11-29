@@ -4,12 +4,14 @@ import { useId, type ReactNode } from "react";
  * A phone-shaped frame with a visible caption. The frame is a labelled region,
  * so a screen reader announces "Your phone" or "Family guardian's phone".
  * Children that need to cover the whole screen, such as the reality-check
- * modal, can use `absolute inset-0`, because the frame is positioned.
+ * modal, can use `absolute inset-0`, because the frame is positioned. A hidden
+ * frame stays in the page with its state, and leaves the layout and the reading
+ * order. The Simple view hides the phone that is not chosen.
  */
-export function PhoneFrame({ label, children }: { label: string; children: ReactNode }) {
+export function PhoneFrame({ label, hidden = false, children }: { label: string; hidden?: boolean; children: ReactNode }) {
   const captionId = useId();
   return (
-    <div className="flex w-full max-w-sm flex-col gap-3">
+    <div hidden={hidden} className={`${hidden ? "hidden" : "flex"} w-full max-w-sm flex-col gap-3`}>
       <h2 id={captionId} className="text-center text-xl font-semibold text-slate-surface">
         {label}
       </h2>

@@ -19,7 +19,7 @@ export interface PhoneNavProps {
 export function PhoneNav({ current, onSelect }: PhoneNavProps) {
   return (
     <nav aria-label={COPY.phoneNav.groupLabel}>
-      <ul className="grid grid-cols-3 gap-3">
+      <ul className="nav-stack grid grid-cols-3 gap-3">
         {SCREENS.map((screen) => {
           const selected = screen === current;
           return (

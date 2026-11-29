@@ -20,7 +20,7 @@ import { useGuard } from "./useGuard";
  * plain words, the amount and a masked identifier. It never shows an account
  * number, a UPI id or a private message.
  */
-export function GuardianPhonePanel({ sim }: { sim: Simulator }) {
+export function GuardianPhonePanel({ sim, hidden = false }: { sim: Simulator; hidden?: boolean }) {
   const { state } = sim;
   const { vault } = state;
   const screen = deriveGuardianScreen(vault);
@@ -28,7 +28,7 @@ export function GuardianPhonePanel({ sim }: { sim: Simulator }) {
   const run = useGuard();
 
   return (
-    <PhoneFrame label={COPY.app.guardianPhoneLabel}>
+    <PhoneFrame label={COPY.app.guardianPhoneLabel} hidden={hidden}>
       {screen === "IDLE" && <StatusLine icon={ShieldCheck} text={COPY.guardianPanel.idle} />}
 
       {screen === "ALERT" && vault && (

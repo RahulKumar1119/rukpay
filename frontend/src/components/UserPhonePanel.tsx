@@ -5,6 +5,7 @@ import { COPY } from "../lib/copy";
 import { formatRupees } from "../lib/format";
 import { deriveUserScreen, type UserScreen } from "../lib/screens";
 import { useBeneficiaries } from "../lib/useBeneficiaries";
+import { useViewSettings } from "../lib/viewSettings";
 import type { ScenarioFormApi } from "../lib/useScenarioForm";
 import type { Simulator } from "../lib/useSimulator";
 import { BeneficiaryManager } from "./BeneficiaryManager";
@@ -39,10 +40,11 @@ const STATUS_ICON: Record<UserScreen, LucideIcon> = {
  * the current state. Notices stay inline until the state changes or the person
  * acts. Nothing here disappears by itself.
  */
-export function UserPhonePanel({ sim, form }: { sim: Simulator; form: ScenarioFormApi }) {
+export function UserPhonePanel({ sim, form, hidden = false }: { sim: Simulator; form: ScenarioFormApi; hidden?: boolean }) {
   const { state } = sim;
   const { vault, preset } = state;
   const run = useGuard();
+  const { simple } = useViewSettings();
   const beneficiaries = useBeneficiaries();
 
   // "Continue payment" has no request. It only moves this screen on to the
@@ -63,7 +65,13 @@ export function UserPhonePanel({ sim, form }: { sim: Simulator; form: ScenarioFo
   const notice = state.notice?.kind === "BAD_REQUEST" || state.notice?.kind === "ALREADY_ACTED" ? state.notice : null;
 
   return (
-    <PhoneFrame label={COPY.app.userPhoneLabel}>
+    <PhoneFrame label={COPY.app.userPhoneLabel} hidden={hidden}>
+      {/* Simple view: Block & Report stays one tap away on every screen while the payment is held. */}
+      {simple && screen === "LOCKED" && !onPayScreen && (
+        <button type="button" onClick={() => run(sim.veto)} className={BUTTON_VETO}>
+          {COPY.userPanel.blockButton}
+        </button>
+      )}
       <PhoneNav
         current={state.phoneScreen}
         onSelect={(next) => {
