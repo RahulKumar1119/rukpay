@@ -1,6 +1,7 @@
-// Package repocheck holds one test that reads the whole backend module as text.
-// It has no other code, so nothing imports it and it can never be a dependency
-// of the service.
+// Package repocheck holds tests that read the repository as text: every Go file of
+// the backend for a SQLite import, and the deployment files under infra/ against
+// the code. It has no other code, so nothing imports it and it can never be a
+// dependency of the service.
 package repocheck
 
 import (
