@@ -162,13 +162,13 @@ func (s *Service) RealityCheck(ctx context.Context, id string, a Answers) (View,
 				r.TokenExpiry = r.LockDeadline
 				r.ExpiresAt = time.Unix(r.LockDeadline+ttlMargin, 0).UTC()
 				r.Settled = false
-				r.Reason = reasonForAnswers(a)
+				setReason(r, reasonForAnswers(a), CodeLockedFromCheck, codes(answerParts(a)))
 			})
 	} else {
 		rec, err = s.apply(ctx, id, store.StateRealityCheck, store.StateRealityCheck, unsettled,
 			func(r *store.VaultRecord) {
 				r.Settled = true
-				r.Reason = redact.Text(msgCheckPassed)
+				setReason(r, redact.Text(msgCheckPassed), CodeCheckPassed, nil)
 			})
 	}
 	if err != nil {
@@ -184,7 +184,7 @@ func (s *Service) Reconfirm(ctx context.Context, id string) (View, error) {
 	rec, err := s.apply(ctx, id, store.StateExpired, store.StateExpired, nil,
 		func(r *store.VaultRecord) {
 			r.Settled = true
-			r.Reason = redact.Text(msgReconfirmed)
+			setReason(r, redact.Text(msgReconfirmed), CodeReconfirmed, nil)
 		})
 	if err != nil {
 		return View{}, err
@@ -200,7 +200,7 @@ func (s *Service) Approve(ctx context.Context, id string) (View, error) {
 	rec, err := s.apply(ctx, id, store.StateLocked15M, store.StateGuardianApproved, nil,
 		func(r *store.VaultRecord) {
 			r.Settled = true
-			r.Reason = redact.Text(msgApproved)
+			setReason(r, redact.Text(msgApproved), CodeApproved, nil)
 		})
 	if err != nil {
 		return View{}, err
@@ -217,7 +217,7 @@ func (s *Service) Veto(ctx context.Context, id string) (View, error) {
 	rec, err := s.apply(ctx, id, store.StateLocked15M, store.StateVetoed, nil,
 		func(r *store.VaultRecord) {
 			r.Settled = false
-			r.Reason = redact.Text(msgVetoed)
+			setReason(r, redact.Text(msgVetoed), CodeVetoed, nil)
 			r.EvidenceSummary = redact.Text(s.evidence(*r, at))
 		})
 	if err != nil {
@@ -283,7 +283,7 @@ func (s *Service) load(ctx context.Context, id string) (store.VaultRecord, error
 	next.State = store.StateExpired
 	next.Settled = false
 	next.Version = rec.Version + 1
-	next.Reason = redact.Text(msgExpired)
+	setReason(&next, redact.Text(msgExpired), CodeExpired, nil)
 
 	err = s.store.UpdateIf(ctx, id, store.StateLocked15M, next)
 	switch {

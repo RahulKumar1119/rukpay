@@ -35,7 +35,12 @@ type View struct {
 	RemainingSeconds int64            `json:"remaining_seconds"`
 	ReconfirmNeeded  bool             `json:"reconfirm_required"`
 	Reason           string           `json:"reason"`
-	Metadata         Metadata         `json:"metadata"`
+	// ReasonCode and ReasonParts are the stable codes of Reason, for a client
+	// that shows another language. They are left out for a record written before
+	// they existed, and then Reason is all there is.
+	ReasonCode  string   `json:"reason_code,omitempty"`
+	ReasonParts []string `json:"reason_parts,omitempty"`
+	Metadata    Metadata `json:"metadata"`
 	// GuardianToken is set only while the vault is in LOCKED_15M.
 	GuardianToken string `json:"guardian_token,omitempty"`
 	// Evidence is set only once the vault is in VETOED.
@@ -68,11 +73,12 @@ func (noopObserver) Publish(View) {}
 // changed still returns the Contributions of the evaluation (Requirement 2.3).
 func (s *Service) view(rec store.VaultRecord, now int64) View {
 	v := View{
-		ID:        rec.ID,
-		State:     rec.State,
-		Settled:   rec.Settled,
-		RiskScore: rec.RiskScore,
-		Reason:    redact.Text(rec.Reason),
+		ID:         rec.ID,
+		State:      rec.State,
+		Settled:    rec.Settled,
+		RiskScore:  rec.RiskScore,
+		Reason:     redact.Text(rec.Reason),
+		ReasonCode: rec.ReasonCode,
 		Metadata: Metadata{
 			PayerAccountMasked: rec.PayerAccountMasked,
 			BeneficiaryMasked:  rec.BeneficiaryMasked,
@@ -81,6 +87,9 @@ func (s *Service) view(rec store.VaultRecord, now int64) View {
 			AmountINR:          rec.AmountINR,
 		},
 		Explanation: explanationView(rec.Explanation),
+	}
+	if len(rec.ReasonParts) > 0 {
+		v.ReasonParts = append([]string(nil), rec.ReasonParts...)
 	}
 
 	switch rec.State {

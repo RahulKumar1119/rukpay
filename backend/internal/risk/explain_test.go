@@ -116,8 +116,8 @@ func TestUnitAssessPresets(t *testing.T) {
 			if a.Explanation == nil {
 				t.Fatal("Explanation is nil, want a present list")
 			}
-			if !reflect.DeepEqual(a.Explanation, tt.want) {
-				t.Errorf("Explanation = %+v, want %+v", a.Explanation, tt.want)
+			if want := withCodes(tt.want); !reflect.DeepEqual(a.Explanation, want) {
+				t.Errorf("Explanation = %+v, want %+v", a.Explanation, want)
 			}
 		})
 	}
@@ -172,8 +172,8 @@ func TestUnitAssessTiersAndFullScore(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Assess() error = %v, want nil", err)
 			}
-			if !reflect.DeepEqual(a.Explanation, tt.want) {
-				t.Errorf("Explanation = %+v, want %+v", a.Explanation, tt.want)
+			if want := withCodes(tt.want); !reflect.DeepEqual(a.Explanation, want) {
+				t.Errorf("Explanation = %+v, want %+v", a.Explanation, want)
 			}
 		})
 	}

@@ -195,7 +195,7 @@ func TestUnitAmountDeviationExamples(t *testing.T) {
 				}
 				return
 			}
-			want := []Contribution{{Signal: "amount_deviation", Points: tt.want, Reason: tt.reason}}
+			want := withCodes([]Contribution{{Signal: "amount_deviation", Points: tt.want, Reason: tt.reason}})
 			if len(got) != 1 || got[0] != want[0] {
 				t.Errorf("got %+v, want %+v", got, want)
 			}

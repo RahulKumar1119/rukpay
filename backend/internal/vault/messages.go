@@ -140,56 +140,73 @@ func reasonForExplained(state store.VaultState, s risk.Signals, ex []risk.Contri
 // behaviourPhrases returns the phrase of each behavioural Contribution of ex that
 // earned points, in the order of ex.
 func behaviourPhrases(ex []risk.Contribution) []string {
-	var phrases []string
+	return texts(behaviourParts(ex))
+}
+
+// behaviourParts is behaviourPhrases with the code of each phrase.
+func behaviourParts(ex []risk.Contribution) []reasonPart {
+	var parts []reasonPart
 	for _, c := range ex {
 		if c.Points <= 0 {
 			continue
 		}
-		if phrase, ok := phraseFor(c.Signal); ok {
-			phrases = append(phrases, phrase)
+		if part, ok := partFor(c.Signal); ok {
+			parts = append(parts, part)
 		}
 	}
-	return phrases
+	return parts
 }
 
 // phraseFor returns the summary phrase of a Signal_Id, and false for a Signal_Id
 // that has none. The choice rests on the Signal_Id alone. Every
 // Fraud_Pattern Contribution shares one phrase, whichever pattern it is.
 func phraseFor(signal string) (string, bool) {
+	part, ok := partFor(signal)
+	return part.text, ok
+}
+
+// partFor is phraseFor with the code of the phrase.
+func partFor(signal string) (reasonPart, bool) {
 	switch {
 	case signal == risk.SignalVelocity:
-		return msgPhraseVelocity, true
+		return reasonPart{PartVelocity, msgPhraseVelocity}, true
 	case signal == risk.SignalDailyFrequency:
-		return msgPhraseDaily, true
+		return reasonPart{PartDaily, msgPhraseDaily}, true
 	case signal == risk.SignalRepeatAttempts:
-		return msgPhraseRepeat, true
+		return reasonPart{PartRepeat, msgPhraseRepeat}, true
 	case signal == risk.SignalAmountDeviation:
-		return msgPhraseDeviation, true
+		return reasonPart{PartDeviation, msgPhraseDeviation}, true
 	case signal == risk.SignalBeneficiaryCare:
-		return msgPhraseCare, true
+		return reasonPart{PartCare, msgPhraseCare}, true
 	case strings.HasPrefix(signal, risk.SignalPatternPrefix):
-		return msgPhrasePattern, true
+		return reasonPart{PartPattern, msgPhrasePattern}, true
 	}
-	return "", false
+	return reasonPart{}, false
 }
 
 // reasonForAnswers returns the protective-pause sentence for a payment locked
 // by the safety questions. It names the answers that caused the lock.
 func reasonForAnswers(a Answers) string {
-	var reasons []string
+	return redact.Text(fmt.Sprintf(msgLockedFromCheckFmt, joinPlain(texts(answerParts(a)))))
+}
+
+// answerParts lists the reasons of the safety-question answers a, in the fixed
+// order of the questions, or the fallback reason when no answer is a reason.
+func answerParts(a Answers) []reasonPart {
+	var parts []reasonPart
 	if a.Coercion == AnswerYes {
-		reasons = append(reasons, msgAnswerOnCall)
+		parts = append(parts, reasonPart{PartAnswerOnCall, msgAnswerOnCall})
 	}
 	if a.Secrecy == AnswerYes {
-		reasons = append(reasons, msgAnswerSecret)
+		parts = append(parts, reasonPart{PartAnswerSecret, msgAnswerSecret})
 	}
 	if a.Verification == AnswerNo {
-		reasons = append(reasons, msgAnswerNotChecked)
+		parts = append(parts, reasonPart{PartAnswerNotChecked, msgAnswerNotChecked})
 	}
-	if len(reasons) == 0 {
-		reasons = append(reasons, msgReasonFallback)
+	if len(parts) == 0 {
+		parts = append(parts, reasonPart{PartFallback, msgReasonFallback})
 	}
-	return redact.Text(fmt.Sprintf(msgLockedFromCheckFmt, joinPlain(reasons)))
+	return parts
 }
 
 // signalReasons names the signals of s that are true, in plain words, or the
@@ -206,26 +223,31 @@ func signalReasons(s risk.Signals) string {
 // in the fixed order amount, recipient age, late hour, call, retries. It is
 // empty when no signal is true.
 func signalReasonList(s risk.Signals) []string {
-	var reasons []string
+	return texts(signalParts(s))
+}
+
+// signalParts is signalReasonList with the code of each reason.
+func signalParts(s risk.Signals) []reasonPart {
+	var parts []reasonPart
 	if s.AmountINR >= phraseLargeAmountINR {
-		reasons = append(reasons, msgReasonLargeAmount)
+		parts = append(parts, reasonPart{PartLargeAmount, msgReasonLargeAmount})
 	}
 	switch {
 	case s.BeneficiaryAgeHrs < phraseNewHours:
-		reasons = append(reasons, msgReasonNewRecipient)
+		parts = append(parts, reasonPart{PartNewRecipient, msgReasonNewRecipient})
 	case s.BeneficiaryAgeHrs < phraseFairlyNewHours:
-		reasons = append(reasons, msgReasonFairlyNew)
+		parts = append(parts, reasonPart{PartFairlyNew, msgReasonFairlyNew})
 	}
 	if s.IsLateNight {
-		reasons = append(reasons, msgReasonLateHour)
+		parts = append(parts, reasonPart{PartLateHour, msgReasonLateHour})
 	}
 	if s.ActiveUnknownCall {
-		reasons = append(reasons, msgReasonUnknownCall)
+		parts = append(parts, reasonPart{PartUnknownCall, msgReasonUnknownCall})
 	}
 	if s.RapidRetryCount >= phraseRetryCount {
-		reasons = append(reasons, msgReasonQuickRetries)
+		parts = append(parts, reasonPart{PartQuickRetries, msgReasonQuickRetries})
 	}
-	return reasons
+	return parts
 }
 
 // joinPlain joins items as "a", "a and b" or "a, b and c".

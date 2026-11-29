@@ -147,8 +147,10 @@ func checkExplanationView(rt *rapid.T, where string, v View, want []store.Contri
 			keys = append(keys, k)
 		}
 		sort.Strings(keys)
-		if !reflect.DeepEqual(keys, []string{"points", "reason", "signal"}) {
-			rt.Fatalf("%s: Contribution %d has the keys %v, want exactly points, reason and signal", where, i, keys)
+		// The code is there for a line the engine wrote and left out for a stored
+		// line that has none, so both shapes are right and nothing else is.
+		if !reflect.DeepEqual(keys, []string{"points", "reason", "signal"}) && !reflect.DeepEqual(keys, []string{"code", "points", "reason", "signal"}) {
+			rt.Fatalf("%s: Contribution %d has the keys %v, want points, reason and signal, and code when it has one", where, i, keys)
 		}
 	}
 	var back []store.Contribution

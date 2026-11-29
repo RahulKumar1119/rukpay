@@ -92,7 +92,8 @@ func (s *Service) Evaluate(ctx context.Context, req EvaluateRequest) (View, erro
 	rec.CreatedAt = time.Unix(now, 0).UTC()
 	rec.Version = 1
 	rec.Settled = a.State == store.StateInstantPass
-	rec.Reason = reasonForExplained(a.State, rcp.signals, a.Explanation)
+	code, parts := reasonDetails(a.State, rcp.signals, a.Explanation)
+	setReason(&rec, reasonForExplained(a.State, rcp.signals, a.Explanation), code, parts)
 	rec.Explanation = a.Explanation
 	rec.ExpiresAt = time.Unix(now+ttlMargin, 0).UTC()
 	if a.State == store.StateLocked15M {

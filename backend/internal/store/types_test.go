@@ -49,6 +49,8 @@ func TestVaultRecordAttributeNames(t *testing.T) {
 		"token_expiry",
 		"settled",
 		"reason",
+		"reason_code",
+		"reason_parts",
 		"evidence",
 		"explanation",
 	}

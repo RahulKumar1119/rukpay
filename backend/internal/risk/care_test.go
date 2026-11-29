@@ -240,8 +240,8 @@ func TestUnitAssessCareExamples(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Assess() error = %v, want nil", err)
 			}
-			if !reflect.DeepEqual(a.Explanation, tt.want) {
-				t.Errorf("Explanation = %+v, want %+v", a.Explanation, tt.want)
+			if want := withCodes(tt.want); !reflect.DeepEqual(a.Explanation, want) {
+				t.Errorf("Explanation = %+v, want %+v", a.Explanation, want)
 			}
 			if a.Score != tt.wantScore || a.Care != tt.wantCare || a.State != tt.wantState {
 				t.Errorf("Score, Care, State = %d, %d, %q, want %d, %d, %q", a.Score, a.Care, a.State, tt.wantScore, tt.wantCare, tt.wantState)

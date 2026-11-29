@@ -212,6 +212,9 @@ func Assess(in Input) (Assessment, error) {
 		total = MaxScore
 	}
 
+	for i := range list {
+		list[i].Code = codeFor(list[i])
+	}
 	return Assessment{
 		Score:       total,
 		State:       MapState(total),

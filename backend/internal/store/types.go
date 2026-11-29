@@ -57,6 +57,12 @@ type VaultRecord struct {
 	// Reason is a plain-language explanation shown to the user. It holds no
 	// identifiers.
 	Reason string `dynamodbav:"reason"`
+	// ReasonCode and ReasonParts are the stable codes of Reason: the shape of the
+	// sentence and the reasons that fill it. A client that shows another language
+	// builds its own sentence from them. Both are empty for a record written
+	// before they existed, and then a client shows Reason as it is.
+	ReasonCode  string   `dynamodbav:"reason_code,omitempty"`
+	ReasonParts []string `dynamodbav:"reason_parts,omitempty"`
 	// EvidenceSummary is the masked report written when a vault is vetoed.
 	EvidenceSummary string `dynamodbav:"evidence,omitempty"`
 	// Explanation lists the signals that added points to RiskScore, written once
@@ -75,6 +81,10 @@ type Contribution struct {
 	Signal string `json:"signal" dynamodbav:"signal"`
 	Points int    `json:"points" dynamodbav:"points"`
 	Reason string `json:"reason" dynamodbav:"reason"`
+	// Code is the stable code of Reason: the same sentence always has the same
+	// code, so a client can show the sentence in another language. It is empty
+	// for a Contribution stored before codes existed.
+	Code string `json:"code,omitempty" dynamodbav:"code,omitempty"`
 }
 
 // clone returns a copy of rec that shares no memory with it. A nil Explanation
@@ -82,6 +92,9 @@ type Contribution struct {
 func (rec VaultRecord) clone() VaultRecord {
 	if rec.Explanation != nil {
 		rec.Explanation = append([]Contribution{}, rec.Explanation...)
+	}
+	if rec.ReasonParts != nil {
+		rec.ReasonParts = append([]string{}, rec.ReasonParts...)
 	}
 	return rec
 }

@@ -173,7 +173,7 @@ func TestUnitWindowTiers(t *testing.T) {
 				}
 				continue
 			}
-			want := []Contribution{{Signal: signal, Points: tt.points, Reason: tt.reason}}
+			want := withCodes([]Contribution{{Signal: signal, Points: tt.points, Reason: tt.reason}})
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("%s with %d events: got %+v, want %+v", signal, tt.count, got, want)
 			}
@@ -258,7 +258,7 @@ func TestUnitFraudPatternExamples(t *testing.T) {
 				}
 				return
 			}
-			want := []Contribution{{Signal: "pattern_test_then_large", Points: 15, Reason: reason}}
+			want := withCodes([]Contribution{{Signal: "pattern_test_then_large", Points: 15, Reason: reason}})
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("got %+v, want %+v", got, want)
 			}
@@ -346,8 +346,8 @@ func TestUnitCapExamples(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Assess() error = %v, want nil", err)
 			}
-			if !reflect.DeepEqual(a.Explanation, tt.want) {
-				t.Errorf("Explanation = %+v, want %+v", a.Explanation, tt.want)
+			if want := withCodes(tt.want); !reflect.DeepEqual(a.Explanation, want) {
+				t.Errorf("Explanation = %+v, want %+v", a.Explanation, want)
 			}
 			if a.Behaviour != tt.wantBehaviour || a.Score != tt.wantScore || a.State != tt.wantState {
 				t.Errorf("Behaviour, Score, State = %d, %d, %q, want %d, %d, %q",
@@ -388,7 +388,7 @@ func TestUnitEveryBehaviouralLineAndBothCapsInOrder(t *testing.T) {
 		{Signal: "behaviour_cap", Points: -40, Reason: "The extra points from recent activity have an upper limit."},
 		{Signal: "score_cap", Points: -15, Reason: "The total cannot go above its upper limit."},
 	}
-	if !reflect.DeepEqual(a.Explanation, want) {
+	if want := withCodes(want); !reflect.DeepEqual(a.Explanation, want) {
 		t.Errorf("Explanation = %+v, want %+v", a.Explanation, want)
 	}
 	if a.Baseline != 90 || a.Behaviour != 25 || a.Score != 100 || a.State != store.StateLocked15M {

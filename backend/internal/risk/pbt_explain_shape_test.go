@@ -53,8 +53,10 @@ func TestExplanationShapeOrderAndUniqueness(t *testing.T) {
 			}
 		}
 
-		// Requirement 2.9: each item is an object with exactly the keys signal,
-		// points and reason, with a string, a whole number and a string.
+		// Requirement 2.9: each item is an object with the keys signal, points and
+		// reason, with a string, a whole number and a string. Issue #12 adds a
+		// fourth key, code, a string that names the sentence for a client that
+		// shows another language. It is the only key allowed besides the three.
 		data, err := json.Marshal(a.Explanation)
 		if err != nil {
 			t.Fatalf("marshal explanation: %v", err)
@@ -70,8 +72,11 @@ func TestExplanationShapeOrderAndUniqueness(t *testing.T) {
 			t.Fatalf("JSON holds %d items, explanation holds %d", len(items), len(a.Explanation))
 		}
 		for _, item := range items {
-			if len(item) != 3 {
-				t.Fatalf("item %v has %d keys, want 3", item, len(item))
+			if len(item) != 3 && len(item) != 4 {
+				t.Fatalf("item %v has %d keys, want 3 or 4", item, len(item))
+			}
+			if code, has := item["code"]; len(item) == 4 && (!has || !strings.HasPrefix(string(code), `"`)) {
+				t.Fatalf("item %v has a fourth key that is not a string code", item)
 			}
 			signal, okSignal := item["signal"]
 			points, okPoints := item["points"]

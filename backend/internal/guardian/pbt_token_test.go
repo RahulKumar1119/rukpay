@@ -202,7 +202,7 @@ func TestTamperedTokenMakesNoStoreCall(t *testing.T) {
 		if err != ErrForbidden {
 			rt.Fatalf("Act with a %s token = %v, want ErrForbidden", kind, err)
 		}
-		if res != (Result{}) {
+		if !reflect.DeepEqual(res, Result{}) {
 			rt.Fatalf("Act with a %s token returned %+v, want the zero Result", kind, res)
 		}
 

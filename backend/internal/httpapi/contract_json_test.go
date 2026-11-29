@@ -72,10 +72,13 @@ func withKeys(base []string, extra ...string) []string {
 	return all
 }
 
-// A Contribution is an object with exactly the keys signal, points and reason
-// (Requirement 2.9). Each key is always written, even for a zero value.
-func TestContributionJSONKeysAreExactlySignalPointsAndReason(t *testing.T) {
-	want := []string{"points", "reason", "signal"}
+// A Contribution is an object with the keys signal, points and reason
+// (Requirement 2.9), and since issue #12 a fourth, code, which names the sentence
+// for a client that shows another language. The first three are always written,
+// even for a zero value. The code is left out when it is empty, which is how a
+// Contribution stored before codes existed reads.
+func TestContributionJSONKeysAreSignalPointsReasonAndCode(t *testing.T) {
+	want := []string{"code", "points", "reason", "signal"}
 	if got := contractJSONFields(reflect.TypeOf(store.Contribution{})); !reflect.DeepEqual(got, want) {
 		t.Fatalf("declared JSON fields = %v, want %v", got, want)
 	}
@@ -84,8 +87,10 @@ func TestContributionJSONKeysAreExactlySignalPointsAndReason(t *testing.T) {
 	}
 
 	samples := []store.Contribution{
+		{Signal: "amount", Points: 35, Reason: "This is a very large payment.", Code: "amount_top"},
+		{Signal: "score_cap", Points: -10, Reason: "The total cannot go above its upper limit.", Code: "score_cap"},
+		// One stored before codes existed has none, and the key is left out.
 		{Signal: "amount", Points: 35, Reason: "This is a very large payment."},
-		{Signal: "score_cap", Points: -10, Reason: "The total cannot go above its upper limit."},
 		{},
 	}
 	for _, c := range samples {
@@ -93,8 +98,12 @@ func TestContributionJSONKeysAreExactlySignalPointsAndReason(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Marshal(%+v) = %v, want nil", c, err)
 		}
-		if got := contractKeys(t, raw); !reflect.DeepEqual(got, want) {
-			t.Errorf("keys of %s = %v, want %v", raw, got, want)
+		wantKeys := want
+		if c.Code == "" {
+			wantKeys = []string{"points", "reason", "signal"}
+		}
+		if got := contractKeys(t, raw); !reflect.DeepEqual(got, wantKeys) {
+			t.Errorf("keys of %s = %v, want %v", raw, got, wantKeys)
 		}
 
 		// signal and reason are strings. points is a JSON number with no fraction.
@@ -118,9 +127,10 @@ func TestContributionJSONKeysAreExactlySignalPointsAndReason(t *testing.T) {
 }
 
 // A View declares the eight keys it had before the Explanation, the two that
-// appear only in some states, and `explanation`. Nothing else.
+// appear only in some states, `explanation`, and the two codes of the reason
+// (issue #12). Nothing else.
 func TestViewDeclaresTheExplanationKeyAndNothingElseNew(t *testing.T) {
-	want := withKeys(viewKeysBeforeTheExplanation, "evidence_summary", "guardian_token", "explanation")
+	want := withKeys(viewKeysBeforeTheExplanation, "evidence_summary", "guardian_token", "explanation", "reason_code", "reason_parts")
 	if got := contractJSONFields(reflect.TypeOf(vault.View{})); !reflect.DeepEqual(got, want) {
 		t.Fatalf("declared JSON fields of View = %v, want %v", got, want)
 	}
@@ -194,16 +204,20 @@ func TestRouterWritesTheExplanationKeyOnlyWhereThereIsOne(t *testing.T) {
 		t.Fatalf("evaluate = %d %s, want 200", created.status, created.body)
 	}
 	lockedKeys := withKeys(viewKeysBeforeTheExplanation, "guardian_token")
-	if got, want := contractKeys(t, created.body), withKeys(lockedKeys, "explanation"); !reflect.DeepEqual(got, want) {
+	if got, want := contractKeys(t, created.body), withKeys(lockedKeys, "explanation", "reason_code", "reason_parts"); !reflect.DeepEqual(got, want) {
 		t.Fatalf("evaluate keys = %v, want %v", got, want)
 	}
 	id := created.view(t).ID
 
-	rewrite := func(explanation []store.Contribution) reply {
+	// legacy writes the record as one from before the feature was: it has no codes for its reason.
+	rewrite := func(explanation []store.Contribution, legacy bool) reply {
 		t.Helper()
 		rec := e.record(t, id)
 		next := rec
 		next.Explanation = explanation
+		if legacy {
+			next.ReasonCode, next.ReasonParts = "", nil
+		}
 		if err := e.mem.UpdateIf(ctx, id, rec.State, next); err != nil {
 			t.Fatalf("rewrite the record: %v", err)
 		}
@@ -214,7 +228,7 @@ func TestRouterWritesTheExplanationKeyOnlyWhereThereIsOne(t *testing.T) {
 		return res
 	}
 
-	old := rewrite(nil)
+	old := rewrite(nil, true)
 	if got := contractKeys(t, old.body); !reflect.DeepEqual(got, lockedKeys) {
 		t.Errorf("an old record reads with the keys %v, want exactly %v", got, lockedKeys)
 	}
@@ -222,7 +236,8 @@ func TestRouterWritesTheExplanationKeyOnlyWhereThereIsOne(t *testing.T) {
 		t.Errorf("an old record reads as %s, want no explanation key and no null", old.body)
 	}
 
-	present := rewrite([]store.Contribution{})
+	// This record is the one the legacy step above wrote back, so it still has no codes.
+	present := rewrite([]store.Contribution{}, false)
 	if got, want := contractKeys(t, present.body), withKeys(lockedKeys, "explanation"); !reflect.DeepEqual(got, want) {
 		t.Errorf("a record with an empty Explanation reads with the keys %v, want %v", got, want)
 	}
