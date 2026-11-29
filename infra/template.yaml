@@ -1,0 +1,117 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >-
+  RukPay backend. One DynamoDB table (vaults, payment history and saved
+  recipients), one Go Lambda function on ARM64 behind a public Function URL, and
+  the least IAM it needs. RukPay simulates payment decisions and makes, holds or
+  cancels no real payment. Deploy with infra/deploy.sh.
+
+# The table here is the same as infra/dynamodb-table.json. Deploy one or the
+# other, not both: both name the table RukPayVaults by default.
+
+Parameters:
+  TableName:
+    Type: String
+    Default: RukPayVaults
+    Description: Name of the DynamoDB table. Becomes DYNAMODB_TABLE_NAME.
+  AllowedOrigin:
+    Type: String
+    Default: http://localhost:5173
+    Description: >-
+      The one browser origin that CORS allows, with no trailing slash. Set it to
+      the front end's address once that exists. Becomes ALLOWED_ORIGIN.
+  HmacSecretKey:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+    Description: >-
+      Key that signs guardian tokens. Must be the same on every Lambda instance,
+      so it is always set, even in demo mode. Becomes HMAC_SECRET_KEY.
+  DemoMode:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: >-
+      "true" turns on the demo fast-forward route that the judges' button uses.
+      Becomes DEMO_MODE.
+
+Resources:
+  Table:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Ref TableName
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+
+  Function:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: RukPay API (Go, net/http behind the Lambda Function URL adapter)
+      # infra/deploy.sh builds the binary and zips it here. The file must be
+      # called bootstrap inside the zip.
+      CodeUri: build/function.zip
+      Runtime: provided.al2023
+      Architectures: [arm64]
+      Handler: bootstrap
+      MemorySize: 256
+      Timeout: 30
+      Environment:
+        Variables:
+          STORAGE_DRIVER: dynamodb
+          DYNAMODB_TABLE_NAME: !Ref Table
+          HMAC_SECRET_KEY: !Ref HmacSecretKey
+          ALLOWED_ORIGIN: !Ref AllowedOrigin
+          DEMO_MODE: !Ref DemoMode
+      # The four calls the store makes: GetItem and PutItem for vaults, Query for
+      # the payment history and the list of saved recipients, DeleteItem to
+      # remove a recipient. Nothing else, and only on this table.
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:Query
+                - dynamodb:DeleteItem
+              Resource: !GetAtt Table.Arn
+      # No Cors block on purpose. The application answers every OPTIONS request
+      # and sets the CORS headers itself, from ALLOWED_ORIGIN. A second set of
+      # headers from the Function URL would duplicate them.
+      #
+      # AuthType NONE makes the URL public. SAM then adds the two permissions that
+      # a public URL needs since October 2025: lambda:InvokeFunctionUrl, and
+      # lambda:InvokeFunction limited to calls that come through the URL. Do not
+      # add them by hand.
+      FunctionUrlConfig:
+        AuthType: NONE
+
+  # Without this the function creates its own log group that never expires.
+  FunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${Function}
+      RetentionInDays: 14
+
+Outputs:
+  FunctionUrl:
+    Description: Value for VITE_API_BASE_URL when the front end is built.
+    Value: !GetAtt FunctionUrl.FunctionUrl
+  FunctionName:
+    Description: The Lambda function. Its logs are in CloudWatch under /aws/lambda/<name>.
+    Value: !Ref Function
+  TableName:
+    Description: The DynamoDB table.
+    Value: !Ref Table
