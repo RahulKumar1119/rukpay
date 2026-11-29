@@ -92,6 +92,16 @@ describe("the languages", () => {
       expect(d.guardianPanel.veto).toContain("(1930)");
     });
 
+    it("has the gap marker once in each sentence that takes parts, and nowhere else", () => {
+      const marked = own.filter(([, text]) => text.includes("{reasons}"));
+      expect(marked.map(([path]) => path).sort()).toEqual([
+        "serverText.reasonShape.locked",
+        "serverText.reasonShape.locked_from_check",
+        "serverText.reasonShape.reality_check",
+      ]);
+      for (const [path, text] of marked) expect(text.split("{reasons}").length, path).toBe(2);
+    });
+
     it("keeps the three reality-check questions and the three recipient questions", () => {
       const d = dictionaryFor(code);
       expect(d.realityCheck.questions).toHaveLength(3);
@@ -100,7 +110,7 @@ describe("the languages", () => {
 
     it("writes no Latin word except the few that are read that way", () => {
       const problems = own.flatMap(([path, text]) =>
-        (text.match(/[A-Za-z][A-Za-z.]*/g) ?? []).filter((word) => !LATIN_ALLOWED.has(word)).map((word) => `${path}: ${word}`),
+        (text.replaceAll("{reasons}", "").match(/[A-Za-z][A-Za-z.]*/g) ?? []).filter((word) => !LATIN_ALLOWED.has(word)).map((word) => `${path}: ${word}`),
       );
       expect(problems).toEqual([]);
     });

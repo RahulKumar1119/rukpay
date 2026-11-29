@@ -69,6 +69,11 @@ export interface ExplanationItem {
   signal: string;
   points: number;
   reason: string;
+  /**
+   * The stable code of `reason`. A page in another language shows its own words
+   * for the code. Absent for a line stored before codes existed.
+   */
+  code?: string;
 }
 export interface VaultView {
   vault_id: string;
@@ -78,6 +83,13 @@ export interface VaultView {
   remaining_seconds: number;
   reconfirm_required: boolean;
   reason: string;
+  /**
+   * The stable codes of `reason`: its shape and the reasons that fill it. A page
+   * in another language builds the sentence from them. Absent for a record
+   * stored before codes existed, and then `reason` is all there is.
+   */
+  reason_code?: string;
+  reason_parts?: string[];
   metadata: VaultMetadata;
   /** Present only while the vault is LOCKED_15M. */
   guardian_token?: string;

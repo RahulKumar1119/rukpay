@@ -3,6 +3,7 @@ import { useId } from "react";
 import type { ExplanationItem, VaultView } from "../lib/api";
 import { COPY, pointsText, totalText } from "../lib/copy";
 import { readExplanation } from "../lib/explanation";
+import { explanationText } from "../lib/serverText";
 import { StatusLine } from "./StatusLine";
 /**
  * One line of the explanation: the reason as plain text, and the points as a
@@ -13,7 +14,7 @@ import { StatusLine } from "./StatusLine";
 export function ExplanationLine({ item }: { item: ExplanationItem }) {
   return (
     <li className="flex flex-col gap-2 rounded-xl border-2 border-slate-surface bg-white p-3">
-      <span className="min-w-0 break-words text-base">{item.reason}</span>
+      <span className="min-w-0 break-words text-base">{explanationText(item)}</span>
       <strong className="w-fit rounded-lg bg-slate-surface px-3 py-1 text-lg font-bold tabular-nums text-slate-ink">
         {pointsText(item.points)}
       </strong>

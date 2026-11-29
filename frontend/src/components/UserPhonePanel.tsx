@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { COPY } from "../lib/copy";
 import { formatRupees } from "../lib/format";
+import { reasonText } from "../lib/serverText";
 import { deriveUserScreen, type UserScreen } from "../lib/screens";
 import { useBeneficiaries } from "../lib/useBeneficiaries";
 import { useViewSettings } from "../lib/viewSettings";
@@ -100,7 +101,7 @@ export function UserPhonePanel({ sim, form, hidden = false }: { sim: Simulator; 
       {onPayScreen && (
         <>
           <StatusLine icon={STATUS_ICON[screen]} text={COPY.userPanel.status[screen]} />
-          {vault && screen !== "PROMPT" && vault.reason !== "" && <p className="text-lg">{vault.reason}</p>}
+          {vault && screen !== "PROMPT" && vault.reason !== "" && <p className="text-lg">{reasonText(vault)}</p>}
 
           {notice && <NoticeBlock message={notice.message} />}
           {state.unreachable && screen !== "CHECKING" && <UnreachableNotice onRetry={sim.retry} />}

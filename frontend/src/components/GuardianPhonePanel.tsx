@@ -5,6 +5,7 @@ import type { VaultView } from "../lib/api";
 import { COPY } from "../lib/copy";
 import { formatRupees } from "../lib/format";
 import { deriveGuardianScreen } from "../lib/screens";
+import { reasonText } from "../lib/serverText";
 import type { Simulator } from "../lib/useSimulator";
 import { Countdown } from "./Countdown";
 import { EvidenceCard } from "./EvidenceCard";
@@ -78,7 +79,7 @@ function GuardianAlert({ sim, vault }: { sim: Simulator; vault: VaultView }) {
       <p className="text-lg">{COPY.guardianPanel.alertIntro}</p>
 
       <div className="flex flex-col gap-1 rounded-2xl bg-slate-100 p-4">
-        {vault.reason !== "" && <p className="text-lg font-semibold">{vault.reason}</p>}
+        {vault.reason !== "" && <p className="text-lg font-semibold">{reasonText(vault)}</p>}
         <p className="text-base">{COPY.guardianPanel.amountLabel}</p>
         <p className="text-3xl font-bold tabular-nums">{amount === undefined ? "" : formatRupees(amount)}</p>
         {payee && (

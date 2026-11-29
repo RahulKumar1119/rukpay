@@ -319,4 +319,73 @@ export const EN = {
     phoneGroup: "Choose a phone",
     skipLink: "Skip to the main content",
   },
+  /**
+   * The server's own sentences, by the stable code it sends next to each one.
+   * In English the page shows the sentence as received, so these are used to
+   * check that the Hindi has a slot for every code, and a test in the Go
+   * packages checks that each English line here is the sentence the server
+   * writes. `{reasons}` marks the gap that the parts of a reason fill.
+   */
+  serverText: {
+    and: "and",
+    reasonShape: {
+      instant_pass: "All clear. This payment looks like your usual kind of payment, so it can go ahead.",
+      check_passed: "Thank you. Those answers look calm and clear, so this payment can go ahead.",
+      approved: "Thank you. Your family guardian has confirmed this payment, so it can go ahead.",
+      vetoed:
+        "This payment has been cancelled and your money stays where it is. If someone pressured you to pay, you can call the National Cybercrime Helpline on 1930.",
+      expired:
+        "The 15-minute pause has finished. Please take a calm moment and confirm that you still want this payment to go ahead.",
+      reconfirmed: "Thank you for confirming. This payment can go ahead.",
+      reality_check:
+        "Let's take a quick moment. Because of {reasons}, please answer three short safety questions before this payment goes ahead.",
+      locked:
+        "Take a breath. Because of {reasons}, RukPay has placed a 15-minute safety pause on this payment so you have space to verify.",
+      locked_from_check:
+        "Take a breath. Because {reasons}, RukPay has placed a 15-minute safety pause on this payment so you have space to verify.",
+    },
+    reasonPart: {
+      large_amount: "a large amount",
+      new_recipient: "a brand-new recipient",
+      fairly_new_recipient: "a fairly new recipient",
+      late_hour: "the late hour",
+      unknown_call: "an active unknown call",
+      quick_retries: "several quick retries",
+      unusual_details: "a few unusual details",
+      answer_on_call: "you are on a call with someone claiming to be an official",
+      answer_secret: "you were asked to keep this payment secret",
+      answer_not_checked: "this payment has not been checked independently yet",
+      velocity: "several payments in a short time",
+      daily: "many payments in one day",
+      repeat: "repeated payments to the same recipient",
+      deviation: "an amount well above your recent payments",
+      care: "a recipient who needs extra care",
+      pattern: "small payments followed by a large one",
+    },
+    explanation: {
+      amount_mid: "This payment is bigger than a small everyday purchase.",
+      amount_high: "This is a large payment.",
+      amount_top: "This is a very large payment.",
+      age_new: "The recipient was added less than a day ago.",
+      age_recent: "The recipient was added in the last few days.",
+      late_night: "The payment is being made late at night.",
+      unknown_call: "A call from someone you do not know is going on.",
+      retries_mid: "The payment has been tried a couple of times in a row.",
+      retries_high: "The payment has been tried several times in a row.",
+      velocity_low: "Several payments were made in the last few minutes.",
+      velocity_mid: "Many payments were made in the last few minutes.",
+      velocity_high: "A lot of payments were made in the last few minutes.",
+      daily_low: "There have been quite a few payments in the last day.",
+      daily_high: "There have been a lot of payments in the last day.",
+      repeat_low: "A few payments went to this same recipient in the last hour.",
+      repeat_high: "Many payments went to this same recipient in the last hour.",
+      deviation_mid: "This payment is much larger than your recent ones.",
+      deviation_high: "This payment is far larger than your recent ones.",
+      behaviour_cap: "The extra points from recent activity have an upper limit.",
+      score_cap: "The total cannot go above its upper limit.",
+      care_list: "This recipient is on your extra-care list.",
+      care_new: "This recipient is new or has not been checked yet.",
+      pattern_test_then_large: "Several small payments to this recipient were followed by a large one.",
+    },
+  },
 } as const;

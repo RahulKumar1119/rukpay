@@ -263,6 +263,81 @@ describe("the page in Hindi, through the vault states", () => {
     });
   }
 
+  describe("the server's own sentences", () => {
+    const REASON = "Take a breath. Because of a large amount and the late hour, RukPay has placed a 15-minute safety pause on this payment so you have space to verify.";
+    const coded = () =>
+      locked({
+        reason: REASON,
+        reason_code: "locked",
+        reason_parts: ["large_amount", "late_hour"],
+        explanation: [
+          { signal: "amount", points: 35, reason: "This is a very large payment.", code: "amount_top" },
+          { signal: "late_night", points: 10, reason: "The payment is being made late at night.", code: "late_night" },
+        ],
+      });
+
+    it("shows the reason and the explanation in Hindi, built from their codes", async () => {
+      const app = renderApp();
+      await app.user.click(hindi());
+      app.fetchStub.respond(200, coded());
+      fireEvent.click(screen.getByRole("button", { name: HI.presetBar.highLabel }));
+      await hiUserPhone().findByRole("timer");
+      const sentence = "गहरी साँस लें। बड़ी राशि और देर रात का समय के कारण, RukPay ने इस भुगतान पर 15 मिनट का सुरक्षा विराम लगाया है, ताकि आपको जाँचने का समय मिले।";
+      expect(hiUserPhone().getByText(sentence)).toBeInTheDocument();
+      expect(hiGuardianPhone().getByText(sentence)).toBeInTheDocument();
+      expect(hiUserPhone().getByText("यह एक बहुत बड़ा भुगतान है।")).toBeInTheDocument();
+      expect(hiUserPhone().getByText("यह भुगतान देर रात किया जा रहा है।")).toBeInTheDocument();
+      expect(hiGuardianPhone().getByText("यह एक बहुत बड़ा भुगतान है।")).toBeInTheDocument();
+      const text = pageText();
+      expect(text).not.toContain(REASON);
+      expect(text).not.toContain("This is a very large payment.");
+      expect(text).not.toContain("The payment is being made late at night.");
+      expect(await axeProblems()).toEqual([]);
+    });
+
+    it("follows a switch of language while the vault stays on screen", async () => {
+      const app = renderApp();
+      app.fetchStub.respond(200, coded());
+      fireEvent.click(screen.getByRole("button", { name: HIGH_BUTTON }));
+      const phone = within(screen.getByRole("region", { name: EN.app.userPhoneLabel }));
+      await phone.findByRole("timer");
+      expect(phone.getByText(REASON)).toBeInTheDocument();
+      await app.user.click(hindi());
+      expect(hiUserPhone().queryByText(REASON)).not.toBeInTheDocument();
+      expect(hiUserPhone().getByText(/^गहरी साँस लें। बड़ी राशि और देर रात का समय के कारण/)).toBeInTheDocument();
+      await app.user.click(english());
+      expect(within(screen.getByRole("region", { name: EN.app.userPhoneLabel })).getByText(REASON)).toBeInTheDocument();
+    });
+
+    it("shows the server's own English sentence when it sent no code, and nothing breaks", async () => {
+      const app = renderApp();
+      await app.user.click(hindi());
+      app.fetchStub.respond(200, locked({ reason: REASON, explanation: [{ signal: "amount", points: 35, reason: "This is a very large payment." }] }));
+      fireEvent.click(screen.getByRole("button", { name: HI.presetBar.highLabel }));
+      await hiUserPhone().findByRole("timer");
+      expect(hiUserPhone().getByText(REASON)).toBeInTheDocument();
+      expect(hiUserPhone().getByText("This is a very large payment.")).toBeInTheDocument();
+      expect(hiUserPhone().getByText("+35 अंक")).toBeInTheDocument();
+    });
+
+    it("translates the sentence of every state that carries a code", async () => {
+      const cases: [string, ReturnType<typeof view>, string][] = [
+        ["INSTANT_PASS", view("INSTANT_PASS", { reason: "English.", reason_code: "instant_pass" }), HI.serverText.reasonShape.instant_pass],
+        ["GUARDIAN_APPROVED", view("GUARDIAN_APPROVED", { settled: true, reason: "English.", reason_code: "approved" }), HI.serverText.reasonShape.approved],
+        ["EXPIRED", view("EXPIRED", { reconfirm_required: true, reason: "English.", reason_code: "expired" }), HI.serverText.reasonShape.expired],
+      ];
+      for (const [name, fixture, sentence] of cases) {
+        const app = renderApp();
+        await app.user.click(hindi());
+        app.fetchStub.respond(200, fixture);
+        fireEvent.click(screen.getByRole("button", { name: HI.presetBar.safeLabel }));
+        await hiUserPhone().findByText(sentence);
+        expect(pageText(), name).not.toContain("English.");
+        cleanup();
+      }
+    });
+  });
+
   it("shows red only on the two Block & Report buttons, in Hindi", async () => {
     const app = renderApp();
     await app.user.click(hindi());
