@@ -6,7 +6,7 @@
 
 Anti-panic behavioral payment firewall combining scam-stress detection, 15-minute cooling-off locks, and family co-approval. Built for Kiroween 2026.
 
-> **Project status:** the app works end to end on your machine. The backend has the behavioral risk engine, the vault store (in-memory and DynamoDB), the cooling-off vault rules, the guardian flow and the HTTP API, with a local server and a Lambda entry point. The React front end shows the payer's phone and the family guardian's phone side by side, with three one-click presets. Roadmap phase 1 is built: every simulated score comes with an explanation (issue #2), the engine adds capped points from the payer's recent payments (issue #4), saved recipients have trust rules, an API and a screen (issue #5), and a custom payment screen with three named fraud stories lets a visitor try their own payment (issue #3). Nothing is deployed yet, and the one-command deploy (`infra/deploy.sh` and a SAM template) is not written. See [Status](#status) and [Risk intelligence](#risk-intelligence-roadmap-phase-1).
+> **Project status:** the app works end to end on your machine. The backend has the behavioral risk engine, the vault store (in-memory and DynamoDB), the cooling-off vault rules, the guardian flow and the HTTP API, with a local server and a Lambda entry point. The React front end shows the payer's phone and the family guardian's phone side by side, with three one-click presets. Roadmap phase 1 is built: every simulated score comes with an explanation (issue #2), the engine adds capped points from the payer's recent payments (issue #4), saved recipients have trust rules, an API and a screen (issue #5), and a custom payment screen with three named fraud stories lets a visitor try their own payment (issue #3). A one-command AWS deploy (`infra/deploy.sh` and a SAM template) is written and checked offline, but it has not been run against a real AWS account, and nothing is deployed yet. See [Status](#status) and [Risk intelligence](#risk-intelligence-roadmap-phase-1).
 
 ## The problem
 
@@ -167,7 +167,7 @@ Each story text says "simulation" and says nothing about a real payment being ap
 | Vault store: types, interface, mask validation | Built and tested |
 | In-memory store (`MemoryStore`) | Built and tested |
 | DynamoDB store (`DynamoDBStore`) and `NewFromEnv` factory | Built. Tested against an in-process fake only. Not yet run against real DynamoDB or DynamoDB Local. |
-| Table definition (`infra/dynamodb-table.json`) | Written, not deployed |
+| Table definition (`infra/dynamodb-table.json`) | Written, not deployed. The SAM template creates the same table. |
 | Cooling-off vault rules (`backend/internal/vault`) and redaction (`backend/internal/redact`) | Built and tested. Spec: [`cooling-off-vault`](.kiro/specs/cooling-off-vault) |
 | Guardian token, approve and veto, evidence summary and event hub (`backend/internal/guardian`) | Built and tested. Same spec. |
 | HTTP API (`backend/internal/httpapi`), the local server (`cmd/server`) and the Lambda entry point (`cmd/lambda`) | Built and tested. Same spec. The Lambda function has not been deployed. |
@@ -177,7 +177,7 @@ Each story text says "simulation" and says nothing about a real payment being ap
 | Saved recipients: records in both stores, trust rules and service (`backend/internal/beneficiary`), the six `/api/v1/beneficiaries` routes, payments that name a recipient, and the Saved recipients screen | Built and tested. Issue #5. The stores are tested against the in-process fake only, not real DynamoDB. |
 | Custom payment screen, three named fraud stories and the phone navigation | Built and tested. Issue #3. Not yet walked through in a real browser. |
 | Repo-wide import check (`backend/internal/repocheck`) | Built. No Go file imports SQLite. |
-| `infra/deploy.sh` and the SAM template | Planned |
+| `infra/deploy.sh` and the SAM template (table, Lambda, Function URL, IAM) and the Amplify front end | Written. Checked offline with stub `aws` and `curl`, `cfn-lint` and a SAM expansion, and by `backend/internal/repocheck/infra_test.go`. Not yet run against real AWS. |
 
 ## Architecture
 
@@ -215,7 +215,7 @@ The `risk` package imports `store` for the `VaultState` and `Contribution` types
 | Backend | Go 1.21.1, standard-library `net/http` (no third-party router) |
 | Persistence | Amazon DynamoDB, single table. No SQLite. |
 | Local and test storage | Thread-safe in-memory store |
-| Hosting | AWS Lambda (ARM64, `provided.al2023`) with a Function URL, in `ap-south-1`. Not deployed yet. |
+| Hosting | AWS Lambda (ARM64, `provided.al2023`) with a Function URL, and the front end on AWS Amplify Hosting, both in `ap-south-1`. `infra/deploy.sh` provisions it. Not deployed yet. |
 | Real-time updates | Server-Sent Events, with short polling as a fallback |
 | Property-based tests | [`pgregory.net/rapid`](https://pkg.go.dev/pgregory.net/rapid) |
 | Front end | React 18 and TypeScript (strict), Vite, Tailwind CSS v3, `lucide-react`. Tests: Vitest, Testing Library, fast-check. |
@@ -249,6 +249,9 @@ rukpay/
 │       │                        beneficiaries, beneficiaryReducer, useBeneficiaries
 │       └── test/                Vitest setup, the fetch and EventSource stubs, property-test helpers
 ├── infra/
+│   ├── template.yaml            SAM template: table, Lambda (arm64), Function URL, least-privilege IAM, log group
+│   ├── deploy.sh                One-command deploy and destroy with the AWS CLI
+│   ├── .gitignore               Ignores the build output
 │   └── dynamodb-table.json      CloudFormation template for the RukPayVaults table (vaults, payment history and saved recipients share it)
 ├── .kiro/
 │   ├── specs/                   Requirements, design and tasks for each feature
@@ -376,6 +379,31 @@ Check errors with `errors.Is`.
 
 `MemoryStore` and `DynamoDBStore` also implement `HistoryStore` and `BeneficiaryStore`. `store.Extensions(vs)` returns each one, or nil when the store does not implement it.
 
+## Deploy to AWS
+
+`infra/deploy.sh` deploys everything to `ap-south-1` (Mumbai) and stops if `AWS_REGION` names another region. It needs the AWS CLI with credentials, Go 1.21.1, Node.js with npm, and `zip`. It does not need the SAM CLI or a GitHub connection. It has not yet been run against a real account.
+
+```bash
+./infra/deploy.sh                 # shows account, region and stack, then asks to continue
+./infra/deploy.sh -y              # no prompt
+./infra/deploy.sh destroy         # deletes the stack, the table and the Amplify app
+```
+
+What it does:
+
+1. Builds the Lambda binary (`GOOS=linux GOARCH=arm64`, `-tags lambda.norpc`) and zips it as `bootstrap`.
+2. Creates a private S3 bucket `rukpay-deploy-<account>-<region>` for the package, and a random HMAC key in SSM Parameter Store at `/rukpay/hmac-secret-key`. Both are reused on later runs, so guardian tokens stay valid across redeploys.
+3. Deploys the stack: the `RukPayVaults` table (on demand, TTL on `expires_at`), the Lambda function, a Function URL with no authentication, and an IAM role limited to the four DynamoDB calls above.
+4. Smoke-tests the Function URL: list recipients, evaluate a safe payment, read the vault, and a CORS preflight for the front end's address. Set `SKIP_SMOKE=1` to skip this.
+5. Builds the front end against the Function URL (`VITE_API_BASE_URL`) and publishes `frontend/dist/` to AWS Amplify Hosting as a manual deployment, then checks that the Amplify address answers. The Amplify app is created first, so its address (`https://main.<app id>.amplifyapp.com`) is the backend's `ALLOWED_ORIGIN` from the first run. Set `SKIP_FRONTEND=1` to deploy only the backend.
+6. Prints the backend and front end URLs.
+
+Amplify publishes a zip of the build, so a push to GitHub does not redeploy the front end. Run the script again to publish a new build.
+
+Settings, all optional: `STACK_NAME` (`rukpay`), `AMPLIFY_APP` (`rukpay`), `AMPLIFY_BRANCH` (`main`), `ALLOWED_ORIGIN` (the Amplify address; set it only for a custom domain), `DEMO_MODE` (`true`), `TABLE_NAME`, `DEPLOY_BUCKET`, `HMAC_PARAM`.
+
+The HMAC key is also a Lambda environment variable, so anyone who can read the function's configuration can read it. `destroy` leaves the SSM parameter and the S3 bucket and prints the commands to remove them.
+
 ## Configuration
 
 The server reads these environment variables. The first three go to `store.NewFromEnv`.
@@ -476,7 +504,7 @@ aws cloudformation deploy \
   --region ap-south-1
 ```
 
-The function's IAM policy must allow `dynamodb:GetItem`, `dynamodb:PutItem`, `dynamodb:Query` and `dynamodb:DeleteItem` on the table. `Query` reads the payment history and the list of saved recipients, and `DeleteItem` removes a recipient. A policy with only `PutItem` and `GetItem` runs the vault flow but fails the history and recipient routes. The repository has no SAM template yet, and the deploy script and role are not written.
+The function's IAM policy must allow `dynamodb:GetItem`, `dynamodb:PutItem`, `dynamodb:Query` and `dynamodb:DeleteItem` on the table. `Query` reads the payment history and the list of saved recipients, and `DeleteItem` removes a recipient. A policy with only `PutItem` and `GetItem` runs the vault flow but fails the history and recipient routes. `infra/template.yaml` grants exactly these four. It also creates the table, so deploy either it or `dynamodb-table.json`, not both: both name the table `RukPayVaults`.
 
 The demo has one shared payer. Every visitor of one deployment shares the payment history and the list of saved recipients, until roadmap issue [#6](https://github.com/RahulKumar1119/rukpay/issues/6) adds separate accounts.
 
@@ -608,7 +636,7 @@ Next, from [issue #1](https://github.com/RahulKumar1119/rukpay/issues/1), in thi
 
 Also open:
 
-- One-command deploy: `infra/deploy.sh` and a SAM template for the table, the Lambda Function URL and its permissions.
+- Run `infra/deploy.sh` against a real AWS account, which also publishes the front end to Amplify.
 - Run the DynamoDB adapter against DynamoDB Local and real DynamoDB.
 
 ## License
