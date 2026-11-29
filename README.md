@@ -248,6 +248,7 @@ rukpay/
 │       │                        scenario, useScenarioForm, useSavedRecipients,
 │       │                        beneficiaries, beneficiaryReducer, useBeneficiaries
 │       └── test/                Vitest setup, the fetch and EventSource stubs, property-test helpers
+├── amplify.yml                  Amplify build settings, used only when the app is connected to GitHub
 ├── infra/
 │   ├── template.yaml            SAM template: table, Lambda (arm64), Function URL, least-privilege IAM, log group
 │   ├── deploy.sh                One-command deploy and destroy with the AWS CLI
@@ -399,6 +400,8 @@ What it does:
 6. Prints the backend and front end URLs.
 
 Amplify publishes a zip of the build, so a push to GitHub does not redeploy the front end. Run the script again to publish a new build.
+
+To redeploy on every push instead, connect the Amplify app to GitHub. Deploy the backend with `SKIP_FRONTEND=1`, then in the Amplify console choose GitHub, this repository and the `main` branch, tick "My app is a monorepo" and set the app root to `frontend`. Add the environment variable `VITE_API_BASE_URL` with the Function URL. The root `amplify.yml` holds the build settings (Node 22, `npm ci`, `npm run build`, output `dist`). Then run `SKIP_FRONTEND=1 ALLOWED_ORIGIN=https://main.<app id>.amplifyapp.com ./infra/deploy.sh -y` so the backend allows that address. This path has not been tried on a real account either.
 
 Settings, all optional: `STACK_NAME` (`rukpay`), `AMPLIFY_APP` (`rukpay`), `AMPLIFY_BRANCH` (`main`), `ALLOWED_ORIGIN` (the Amplify address; set it only for a custom domain), `DEMO_MODE` (`true`), `TABLE_NAME`, `DEPLOY_BUCKET`, `HMAC_PARAM`.
 
