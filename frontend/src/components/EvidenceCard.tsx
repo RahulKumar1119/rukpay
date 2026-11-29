@@ -30,7 +30,7 @@ export function EvidenceCard({ summary }: { summary?: string }) {
   }
 
   return (
-    <section className="flex flex-col gap-4" aria-labelledby={titleId}>
+    <div role="group" className="flex flex-col gap-4" aria-labelledby={titleId}>
       <div className="flex items-center gap-3">
         <Ban aria-hidden="true" className="h-8 w-8 shrink-0" />
         <h3 id={titleId} className="min-w-0 text-2xl font-bold">
@@ -80,6 +80,6 @@ export function EvidenceCard({ summary }: { summary?: string }) {
           {COPY.evidence.websiteName}
         </a>
       </div>
-    </section>
+    </div>
   );
 }

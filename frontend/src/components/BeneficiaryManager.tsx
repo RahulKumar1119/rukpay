@@ -359,7 +359,7 @@ export function BeneficiaryManager({ api }: { api: BeneficiariesApi }) {
 
       {state.unreachable && verifying === null && <UnreachableNotice onRetry={api.retry} />}
 
-      <section aria-label={text.heading} className="flex flex-col gap-4">
+      <div role="group" aria-label={text.heading} className="flex flex-col gap-4">
         {state.status === "loading" && !state.unreachable && (
           <p role="status" className="flex items-center gap-3 text-lg font-semibold">
             <Loader2 aria-hidden="true" className="h-6 w-6 shrink-0 animate-spin motion-reduce:animate-none" />
@@ -374,7 +374,7 @@ export function BeneficiaryManager({ api }: { api: BeneficiariesApi }) {
             ))}
           </ul>
         )}
-      </section>
+      </div>
 
       {verifying !== null && (
         <VerificationDialog
