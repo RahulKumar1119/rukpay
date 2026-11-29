@@ -176,6 +176,7 @@ Each story text says "simulation" and says nothing about a real payment being ap
 | Behavioural scoring and payment history (`risk`, `vault`, `store`) | Built and tested. Issue #4. Tested against the in-process fake only, not real DynamoDB. |
 | Saved recipients: records in both stores, trust rules and service (`backend/internal/beneficiary`), the six `/api/v1/beneficiaries` routes, payments that name a recipient, and the Saved recipients screen | Built and tested. Issue #5. The stores are tested against the in-process fake only, not real DynamoDB. |
 | Custom payment screen, three named fraud stories and the phone navigation | Built and tested. Issue #3. Not yet walked through in a real browser. |
+| Simple view (bigger text, one phone at a time, optional read-aloud) | Built and tested in jsdom, and measured in headless Chrome at 320 to 1280 pixels. Issue #13, partly: see [Simple view](#simple-view). |
 | Repo-wide import check (`backend/internal/repocheck`) | Built. No Go file imports SQLite. |
 | `infra/deploy.sh` and the SAM template (table, Lambda, Function URL, IAM) and the Amplify front end | Written. Checked offline with stub `aws` and `curl`, `cfn-lint` and a SAM expansion, and by `backend/internal/repocheck/infra_test.go`. Not yet run against real AWS. |
 
@@ -561,6 +562,24 @@ Errors share one shape, with calm fixed messages:
 | 500 | `internal`: a fixed message that never includes store text |
 
 The router is a small dispatcher in `httpapi/route.go`, because Go 1.21's `ServeMux` has no method or `{id}` patterns. CORS allows `GET`, `POST`, `PATCH`, `DELETE` and `OPTIONS`. The recipient routes keep the recipient id out of the log: a log line holds the method, the pattern with `{id}` and the status. On Lambda the stream closes after 25 seconds and the client falls back to polling the read route.
+
+## Simple view
+
+A switch at the top of the page, with no sign-in, for people with little digital experience or failing eyesight. The Standard view is unchanged.
+
+- **Bigger text and controls.** Two steps, Large (125 percent) and Largest (150 percent). Every size in the app is in `rem`, so changing the root font size grows text, buttons, spacing and icons together. A 48 pixel control becomes 60 or 72 pixels, and the smallest text becomes 20 or 24 pixels. The page now follows the browser's own text size in the Standard view too, because the root size is `100%` instead of `16px`.
+- **One phone at a time.** A switch picks the payer's phone or the guardian's. The hidden phone stays in the page, so a half-finished check or approval is still there when you return.
+- **Block & Report stays reachable.** While a payment is held, the payer's phone shows the button on every screen, not only on Pay.
+- **Read aloud, off by default.** It shows only where the browser can speak. A Listen button reads the status line or the current question when pressed, using the browser's speech on the device, and never by itself.
+- **Keyboard.** A skip link comes first, every control is a real button, and the focus ring is the one used everywhere.
+- **Not stored.** The choice lives in memory, so a reload returns to the Standard view. It is not in `localStorage`, a cookie or the URL, which keeps the smoke checks as strict as before. Saving it waits for the payer settings of issue #11.
+
+Not done, and why:
+
+- Not tested with a screen reader (VoiceOver or NVDA). Read aloud was tested with a stubbed speech engine only.
+- No axe scan, to avoid a new dev dependency.
+- The copy was not reworded. The three questions and the pause message have fixed wording from the steering files, and a few longer lines (for example the recipient questions) remain over 14 words.
+- A real-browser walk-through of the three presets in the Simple view has not been done by a person.
 
 ## Privacy and safety
 
