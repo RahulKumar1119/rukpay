@@ -105,10 +105,10 @@ For the High-Risk preset on an empty history, the simulated score is 90 and the 
 
 ```json
 "explanation": [
-  { "signal": "amount",          "points": 35, "reason": "This is a very large payment." },
-  { "signal": "beneficiary_age", "points": 25, "reason": "The recipient was added less than a day ago." },
-  { "signal": "late_night",      "points": 10, "reason": "The payment is being made late at night." },
-  { "signal": "unknown_call",    "points": 20, "reason": "A call from someone you do not know is going on." }
+  { "signal": "amount",          "points": 35, "reason": "This is a very large payment.", "code": "amount_top" },
+  { "signal": "beneficiary_age", "points": 25, "reason": "The recipient was added less than a day ago.", "code": "age_new" },
+  { "signal": "late_night",      "points": 10, "reason": "The payment is being made late at night.", "code": "late_night" },
+  { "signal": "unknown_call",    "points": 20, "reason": "A call from someone you do not know is going on.", "code": "unknown_call" }
 ]
 ```
 
@@ -459,8 +459,9 @@ One record describes one vault. It holds masked identifiers only.
 | `token_expiry` | int64 | The lock deadline as first set. A demo fast-forward never changes it. |
 | `settled` | bool | The user has finished the step this state asks for |
 | `reason` | string | Plain-language explanation for the user. No identifiers. |
+| `reason_code`, `reason_parts` | string, list | Optional. The stable codes of `reason`: its shape and the reasons that fill its gap, so a client can write the sentence in another language. Absent for a vault made before they existed. |
 | `evidence` | string | Masked report written when a vault is vetoed. Optional. |
-| `explanation` | list | Optional. One entry per signal that added points: `signal`, `points` and `reason`. Absent for a vault made before the feature, present and empty for a score of 0. |
+| `explanation` | list | Optional. One entry per signal that added points: `signal`, `points`, `reason` and a stable `code` for the sentence (left out for a line stored before codes existed). Absent for a vault made before the feature, present and empty for a score of 0. |
 
 There is no field for raw account numbers, raw UPI IDs, raw phone numbers, OTPs, PINs or passwords.
 
@@ -544,7 +545,7 @@ One handler serves all twelve routes, locally and on Lambda. Every response is J
 
 `POST /api/v1/transactions/evaluate` also takes an optional `beneficiary_id`, which names a saved recipient (see [Saved recipients](#saved-recipients-issue-5-built)). Leave `beneficiary_age_hours` out to use the recipient's age.
 
-The view has `vault_id`, `state`, `settled`, `risk_score`, `remaining_seconds`, `reconfirm_required`, `reason`, `metadata` (masked identifiers and `amount_inr`), and, only when they apply, `guardian_token`, `evidence_summary` and `explanation` (a list of `signal`, `points` and `reason`, missing for a vault made before the feature).
+The view has `vault_id`, `state`, `settled`, `risk_score`, `remaining_seconds`, `reconfirm_required`, `reason`, `metadata` (masked identifiers and `amount_inr`), and, only when they apply, `guardian_token`, `evidence_summary` `explanation` (a list of `signal`, `points`, `reason` and `code`, missing for a vault made before the feature), and `reason_code` and `reason_parts` (the codes of `reason`, missing for a vault made before they existed).
 
 Errors share one shape, with calm fixed messages:
 
@@ -593,13 +594,14 @@ English is the default and is unchanged. A switch at the top, with no sign-in, s
 - **`COPY` follows the language.** `COPY.x.y` reads the current language when a component renders, so components did not change. Never read `COPY` at the top of a module (use `liveGroup("group")` for that), because it would freeze in the language of the first load. The text builders (`agoText`, `pointsText`, `questionProgress`, the spoken countdown) and rupee formatting follow the language too.
 - **`lang` and speech.** `<html lang>` becomes `hi-IN` in Hindi, and Read aloud speaks with a Hindi voice. English leaves the page's own `lang="en"` alone.
 - **Not stored.** Like the Simple view, the choice is in memory only. A reload returns to English. No `localStorage`, cookie or URL.
+- **The server's sentences.** The backend still writes `reason` and each explanation line in English, and now sends a stable code next to each: `reason_code` and `reason_parts` on the vault, and `code` on each explanation line. In English the page shows the sentence as received, so nothing changes there. In Hindi it builds the sentence from the code with the words in `COPY.serverText`. A missing code, an unknown code or an unknown part shows the server's English sentence and never a guess. Two tests, one in `internal/risk` and one in `internal/vault`, read the English dictionary and fail if its line for a code is not the sentence the server writes, or if a code has no slot. A property test rebuilds `reason` from its codes for any state, signals and explanation, so the code and the sentence cannot drift apart. A code never changes once shipped.
 - **Banned terms, per language.** `test/bannedTerms.ts` (English) and `test/bannedTermsHi.ts` (Hindi) hold the jargon and alarming phrases. Both run on every string and on the rendered screens. The Hindi list is a first list for a fluent reviewer to extend.
 - **Tests.** `copy.languages.test.ts` checks the dictionaries, with a property test over every key. `App.language.test.tsx` renders the app in Hindi through the six vault states and the two other screens, checks that no English sentence from the dictionary is on the page, runs axe, and checks the 48 pixel and red-button rules. Measured in headless Chrome at 320, 360, 390, 640 and 1280 pixels, in Standard view and both Simple view sizes: no sideways scrolling.
 
 Not done:
 
 - **The Hindi is a draft.** Nobody fluent has reviewed it for tone or reading level, and I cannot. The reviewer must be recorded in the pull request before it ships. No readability grade exists for Hindi, so the tests only cap sentences at 30 words.
-- **The server's own sentences stay in English.** That is the vault's `reason`, the explanation lines, the evidence summary and some error messages. The plan is a stable message code next to each text, with the English kept, and a translation in the front end. That needs a backend change and is not built.
+- **Server-written text that is still English.** The evidence summary (the shareable report with the vault id, masked identifiers, amount and times) and the error messages of the API stay in English, and so does any sentence whose code the page does not know. The vault `reason` and the explanation lines are translated; see above.
 - **A message already on screen keeps its language** until it changes. An error note or a notice shown at the moment of a switch is not rewritten.
 - **Other languages.** Marathi, Gujarati, Bengali, Tamil and Telugu are not started.
 - **Devanagari font.** The page relies on the device's own font. It rendered correctly in Chrome here. A web font was not added.
