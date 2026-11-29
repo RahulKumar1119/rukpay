@@ -301,6 +301,18 @@ export const COPY = {
     progress: "Question",
     of: "of",
   },
+  /** The controls for the Simple view: bigger text, one phone at a time and read-aloud. */
+  viewControls: {
+    groupLabel: "Viewing options",
+    simple: "Simple view",
+    sizeGroup: "Text size",
+    sizeLarge: "Large text",
+    sizeLarger: "Largest text",
+    readAloud: "Read aloud",
+    listen: "Listen",
+    phoneGroup: "Choose a phone",
+    skipLink: "Skip to the main content",
+  },
 } as const;
 
 /**
@@ -309,7 +321,7 @@ export const COPY = {
  * these groups only, because the older strings predate the rules. A later group
  * is added here when it is added to `COPY`.
  */
-export const NEW_COPY_GROUPS: readonly (keyof typeof COPY)[] = ["explanation", "simulationNotice", "phoneNav", "scenario", "beneficiary", "verification"];
+export const NEW_COPY_GROUPS: readonly (keyof typeof COPY)[] = ["explanation", "simulationNotice", "phoneNav", "scenario", "beneficiary", "verification", "viewControls"];
 
 /** How many questions the reality check asks. */
 export const QUESTION_COUNT = COPY.realityCheck.questions.length;
