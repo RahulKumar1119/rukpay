@@ -3,9 +3,11 @@ import { GuardianPhonePanel } from "./components/GuardianPhonePanel";
 import { PhoneSwitch, type PhoneChoice } from "./components/PhoneSwitch";
 import { PresetBar } from "./components/PresetBar";
 import { UserPhonePanel } from "./components/UserPhonePanel";
+import { LanguageSwitch } from "./components/LanguageSwitch";
 import { ViewControls } from "./components/ViewControls";
 import { LINK_BUTTON } from "./components/ui";
 import { COPY } from "./lib/copy";
+import { LanguageProvider, useLanguage } from "./lib/language";
 import { useScenarioForm } from "./lib/useScenarioForm";
 import { useSimulator } from "./lib/useSimulator";
 import { ViewSettingsProvider, useViewSettings } from "./lib/viewSettings";
@@ -22,9 +24,11 @@ import { ViewSettingsProvider, useViewSettings } from "./lib/viewSettings";
  */
 export default function App() {
   return (
-    <ViewSettingsProvider>
-      <Shell />
-    </ViewSettingsProvider>
+    <LanguageProvider>
+      <ViewSettingsProvider>
+        <Shell />
+      </ViewSettingsProvider>
+    </LanguageProvider>
   );
 }
 
@@ -32,6 +36,8 @@ function Shell() {
   const sim = useSimulator();
   const form = useScenarioForm();
   const { simple } = useViewSettings();
+  // Reading the language here makes this component, and so every screen below it, render again on a switch.
+  useLanguage();
   const [phone, setPhone] = useState<PhoneChoice>("user");
   const mainRef = useRef<HTMLElement>(null);
   // In the Simple view the phone that is not chosen is hidden, not removed, so
@@ -60,6 +66,7 @@ function Shell() {
           <h1 className="text-3xl font-bold text-slate-surface">{COPY.app.title}</h1>
           <p className="text-lg text-slate-surface">{COPY.app.tagline}</p>
         </header>
+        <LanguageSwitch />
         <ViewControls />
         <PresetBar busy={sim.state.busy} onSelect={(preset) => {
             form.clearMessages();

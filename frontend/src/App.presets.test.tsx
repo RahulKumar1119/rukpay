@@ -177,7 +177,7 @@ describe("App presets", () => {
       expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
       expect(screen.queryByLabelText(/password|email|username/i)).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /log ?in|sign ?(in|up)|register/i })).not.toBeInTheDocument();
-      expect(screen.getAllByRole("button")).toHaveLength(7); // the three presets, the three phone screens and the Simple view switch
+      expect(screen.getAllByRole("button")).toHaveLength(9); // the three presets, the three phone screens, the Simple view switch and the two languages
     });
 
     it("shows the three presets first, then the payer's phone, then the guardian's phone", () => {
