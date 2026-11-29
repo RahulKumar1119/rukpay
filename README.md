@@ -177,6 +177,7 @@ Each story text says "simulation" and says nothing about a real payment being ap
 | Saved recipients: records in both stores, trust rules and service (`backend/internal/beneficiary`), the six `/api/v1/beneficiaries` routes, payments that name a recipient, and the Saved recipients screen | Built and tested. Issue #5. The stores are tested against the in-process fake only, not real DynamoDB. |
 | Custom payment screen, three named fraud stories and the phone navigation | Built and tested. Issue #3. Not yet walked through in a real browser. |
 | Simple view (bigger text, one phone at a time, optional read-aloud) | Built and tested in jsdom, and measured in headless Chrome at 320 to 1280 pixels. Issue #13, partly: see [Simple view](#simple-view). |
+| Languages: English and a Hindi draft, a language switch, and a dictionary per language | Front end built and tested. Issue #12, partly: the Hindi is an unreviewed draft, and the server's own sentences stay in English. See [Languages](#languages). |
 | Repo-wide import check (`backend/internal/repocheck`) | Built. No Go file imports SQLite. |
 | `infra/deploy.sh` and the SAM template (table, Lambda, Function URL, IAM) and the Amplify front end | Written. Checked offline with stub `aws` and `curl`, `cfn-lint` and a SAM expansion, and by `backend/internal/repocheck/infra_test.go`. Not yet run against real AWS. |
 
@@ -583,6 +584,25 @@ Not done, and why:
 - Not tested with a screen reader (VoiceOver or NVDA). Read aloud was tested with a stubbed speech engine only.
 - The copy was not reworded. The three questions and the pause message have fixed wording from the steering files, and a few longer lines (for example the recipient questions) remain over 14 words.
 - A real-browser walk-through of the three presets in the Simple view has not been done by a person.
+
+## Languages
+
+English is the default and is unchanged. A switch at the top, with no sign-in, shows the page in Hindi (हिन्दी). Each language name is written in its own language, so a person finds theirs from any page.
+
+- **One dictionary per language.** `frontend/src/lib/copy.en.ts` is the reference. `copy.hi.ts` must have exactly the same keys, and a test fails if a language lacks a key, has an empty string, leaves a string untranslated, or uses a Latin word other than RukPay, UPI, KYC, CBI, RBI and `cybercrime.gov.in`. Adding a language is one new file plus one line in `LANGUAGES`.
+- **`COPY` follows the language.** `COPY.x.y` reads the current language when a component renders, so components did not change. Never read `COPY` at the top of a module (use `liveGroup("group")` for that), because it would freeze in the language of the first load. The text builders (`agoText`, `pointsText`, `questionProgress`, the spoken countdown) and rupee formatting follow the language too.
+- **`lang` and speech.** `<html lang>` becomes `hi-IN` in Hindi, and Read aloud speaks with a Hindi voice. English leaves the page's own `lang="en"` alone.
+- **Not stored.** Like the Simple view, the choice is in memory only. A reload returns to English. No `localStorage`, cookie or URL.
+- **Banned terms, per language.** `test/bannedTerms.ts` (English) and `test/bannedTermsHi.ts` (Hindi) hold the jargon and alarming phrases. Both run on every string and on the rendered screens. The Hindi list is a first list for a fluent reviewer to extend.
+- **Tests.** `copy.languages.test.ts` checks the dictionaries, with a property test over every key. `App.language.test.tsx` renders the app in Hindi through the six vault states and the two other screens, checks that no English sentence from the dictionary is on the page, runs axe, and checks the 48 pixel and red-button rules. Measured in headless Chrome at 320, 360, 390, 640 and 1280 pixels, in Standard view and both Simple view sizes: no sideways scrolling.
+
+Not done:
+
+- **The Hindi is a draft.** Nobody fluent has reviewed it for tone or reading level, and I cannot. The reviewer must be recorded in the pull request before it ships. No readability grade exists for Hindi, so the tests only cap sentences at 30 words.
+- **The server's own sentences stay in English.** That is the vault's `reason`, the explanation lines, the evidence summary and some error messages. The plan is a stable message code next to each text, with the English kept, and a translation in the front end. That needs a backend change and is not built.
+- **A message already on screen keeps its language** until it changes. An error note or a notice shown at the moment of a switch is not rewritten.
+- **Other languages.** Marathi, Gujarati, Bengali, Tamil and Telugu are not started.
+- **Devanagari font.** The page relies on the device's own font. It rendered correctly in Chrome here. A web font was not added.
 
 ## Privacy and safety
 
